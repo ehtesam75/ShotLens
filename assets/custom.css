@@ -1,0 +1,13 @@
+<style>
+.block-container {padding-top:1.5rem; padding-bottom:2.5rem; max-width:1450px;}
+.hero {padding:1.6rem 1.8rem; border:1px solid #25443A; border-radius:18px;
+background:linear-gradient(120deg,#13231F 0%,#10201D 55%,#16382D 100%); margin-bottom:1.2rem;}
+.hero-kicker {color:#6EE7B7; font-size:.78rem; font-weight:700; letter-spacing:.16em;}
+.hero-title {color:#F0FDF4; font-size:2.4rem; font-weight:800; margin:.25rem 0;}
+.hero-copy {color:#B8CBC3; font-size:1rem; max-width:760px;}
+div[data-testid="stMetric"] {background:#14201D; border:1px solid #25443A; padding:14px 16px; border-radius:14px;}
+div[data-testid="stMetricLabel"] {color:#A9C0B5;}
+div[data-testid="stMetricValue"] {color:#E8F2EE;}
+section[data-testid="stSidebar"] {border-right:1px solid #223A32;}
+.stButton>button,.stDownloadButton>button {border-radius:10px; border:1px solid #2D6A53; font-weight:650;}
+</style>

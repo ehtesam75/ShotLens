@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+.streamlit/secrets.toml
+data/phase3/*.parquet
+data/phase5/*.parquet
+data/phase6/*.csv
+models/*.joblib
+models/*.npy
+reports/*.docx
+reports/*.pdf

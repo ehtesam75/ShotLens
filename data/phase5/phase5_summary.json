@@ -1,0 +1,243 @@
+{
+  "project": "Football xG ML Project",
+  "phase": "Phase 5 - Four algorithm training and evaluation",
+  "generated_utc": "2026-12-03T07:07:58.229049+00:00",
+  "dataset_path": "/kaggle/input/notebooks/ehtesam75/3xggg/open-xg/data/shots.parquet",
+  "dataset_shape": [
+    100864,
+    90
+  ],
+  "modelling_rows": 99746,
+  "original_base_ff_feature_count": 62,
+  "feature_count": 60,
+  "excluded_features": [
+    "one_on_one",
+    "open_goal"
+  ],
+  "target": "is_goal",
+  "algorithms": [
+    "Decision Tree",
+    "KNN",
+    "SVM",
+    "Random Forest"
+  ],
+  "feature_names": [
+    "distance",
+    "angle",
+    "dx",
+    "dy_abs",
+    "bp_head",
+    "bp_other",
+    "tech_volley",
+    "tech_half_volley",
+    "tech_lob",
+    "tech_backheel",
+    "tech_diving_header",
+    "tech_overhead_kick",
+    "st_free_kick",
+    "st_corner",
+    "st_kick_off",
+    "pp_from_corner",
+    "pp_from_free_kick",
+    "pp_from_throw_in",
+    "pp_from_counter",
+    "pp_from_goal_kick",
+    "pp_from_keeper",
+    "pp_from_kick_off",
+    "pp_other",
+    "under_pressure",
+    "first_time",
+    "aerial_won",
+    "follows_dribble",
+    "redirect",
+    "is_rebound",
+    "kp_present",
+    "kp_cross",
+    "kp_cut_back",
+    "kp_through_ball",
+    "kp_switch",
+    "kp_under_pressure",
+    "kp_high",
+    "kp_low",
+    "kp_set_piece",
+    "kp_headed",
+    "kp_length",
+    "prev_carry",
+    "poss_duration_s",
+    "ff_available",
+    "ff_n_opponents",
+    "ff_n_teammates",
+    "n_def_in_triangle",
+    "n_att_in_triangle",
+    "n_def_within_2y",
+    "n_def_within_5y",
+    "n_def_goal_side",
+    "nearest_def_dist",
+    "gk_found",
+    "gk_dist_to_shot",
+    "gk_dist_to_goal_line",
+    "gk_dist_to_goal_center",
+    "gk_offset_from_shot_line",
+    "gk_in_triangle",
+    "gk_goal_side",
+    "goal_visible_frac",
+    "goal_visible_frac_no_gk"
+  ],
+  "feature_exclusion_reason": "one_on_one and open_goal are manually annotated and may carry hindsight bias",
+  "selected_hyperparameters": {
+    "decision_tree": {
+      "max_depth": 8,
+      "min_samples_leaf": 50
+    },
+    "knn": {
+      "n_neighbors": 51,
+      "weights": "distance"
+    },
+    "svm": {
+      "C": 0.1,
+      "kernel": "linear",
+      "probability_calibration": "sigmoid"
+    },
+    "random_forest": {
+      "n_estimators": 250,
+      "max_depth": 20,
+      "min_samples_leaf": 20
+    }
+  },
+  "validation_selected_thresholds": {
+    "Decision Tree": 0.22764227642276422,
+    "KNN": 0.18000410626977914,
+    "SVM": 0.19021962808651627,
+    "Random Forest": 0.24940678824067736,
+    "StatsBomb xG (benchmark)": 0.18119287
+  },
+  "validation_results": [
+    {
+      "model": "Random Forest",
+      "brier_score": 0.0750397778406336,
+      "log_loss": 0.26253379804706045,
+      "roc_auc": 0.8158757196249458,
+      "pr_auc": 0.43577900991648477,
+      "threshold": 0.24940678824067736,
+      "accuracy": 0.8802678219771564,
+      "precision": 0.42916419679905154,
+      "recall": 0.45678233438485805,
+      "f1": 0.44254278728606355
+    },
+    {
+      "model": "SVM",
+      "brier_score": 0.07598737864990833,
+      "log_loss": 0.26681976879083397,
+      "roc_auc": 0.810161431269274,
+      "pr_auc": 0.41940621774210035,
+      "threshold": 0.19021962808651627,
+      "accuracy": 0.8742286989628463,
+      "precision": 0.40841173215273935,
+      "recall": 0.465615141955836,
+      "f1": 0.43514150943396224
+    },
+    {
+      "model": "StatsBomb xG (benchmark)",
+      "brier_score": 0.07561494770148851,
+      "log_loss": 0.2680311914011218,
+      "roc_auc": 0.8061222173866518,
+      "pr_auc": 0.42430323598128517,
+      "threshold": 0.18119287,
+      "accuracy": 0.8641197321780228,
+      "precision": 0.38358137301968315,
+      "recall": 0.5041009463722398,
+      "f1": 0.435659760087241
+    },
+    {
+      "model": "Decision Tree",
+      "brier_score": 0.07811922862087466,
+      "log_loss": 0.2736029915518674,
+      "roc_auc": 0.7988068133624145,
+      "pr_auc": 0.3760407713292616,
+      "threshold": 0.22764227642276422,
+      "accuracy": 0.8567677563345149,
+      "precision": 0.356144578313253,
+      "recall": 0.4662460567823344,
+      "f1": 0.40382513661202185
+    },
+    {
+      "model": "KNN",
+      "brier_score": 0.07902350692086386,
+      "log_loss": 0.29644233492263006,
+      "roc_auc": 0.7838278442418333,
+      "pr_auc": 0.3730798035279238,
+      "threshold": 0.18000410626977914,
+      "accuracy": 0.8383221740842851,
+      "precision": 0.3267561168113654,
+      "recall": 0.522397476340694,
+      "f1": 0.40203932993445013
+    }
+  ],
+  "test_results": [
+    {
+      "model": "Random Forest",
+      "brier_score": 0.06571949884163426,
+      "log_loss": 0.235262815336498,
+      "roc_auc": 0.8168031071439001,
+      "pr_auc": 0.386495128181356,
+      "threshold": 0.24940678824067736,
+      "accuracy": 0.892161304938831,
+      "precision": 0.39171974522292996,
+      "recall": 0.42560553633217996,
+      "f1": 0.4079601990049751
+    },
+    {
+      "model": "StatsBomb xG (benchmark)",
+      "brier_score": 0.06549242682618653,
+      "log_loss": 0.23634890180944007,
+      "roc_auc": 0.8124197130611369,
+      "pr_auc": 0.39222694385446066,
+      "threshold": 0.18119287,
+      "accuracy": 0.8777626743190857,
+      "precision": 0.3513281919451585,
+      "recall": 0.4728950403690888,
+      "f1": 0.4031465093411996
+    },
+    {
+      "model": "SVM",
+      "brier_score": 0.06655308629476138,
+      "log_loss": 0.23864872398013584,
+      "roc_auc": 0.8154688273702696,
+      "pr_auc": 0.37931830326877564,
+      "threshold": 0.19021962808651627,
+      "accuracy": 0.8855157831143332,
+      "precision": 0.3708133971291866,
+      "recall": 0.4469434832756632,
+      "f1": 0.4053347280334728
+    },
+    {
+      "model": "Decision Tree",
+      "brier_score": 0.06816588687569596,
+      "log_loss": 0.24691613905088874,
+      "roc_auc": 0.7965086557996539,
+      "pr_auc": 0.33715812055119304,
+      "threshold": 0.22764227642276422,
+      "accuracy": 0.8767557770729497,
+      "precision": 0.33962264150943394,
+      "recall": 0.4359861591695502,
+      "f1": 0.38181818181818183
+    },
+    {
+      "model": "KNN",
+      "brier_score": 0.0687304604184357,
+      "log_loss": 0.2624281514398791,
+      "roc_auc": 0.7824408858136578,
+      "pr_auc": 0.3383783183938881,
+      "threshold": 0.18000410626977914,
+      "accuracy": 0.8561143835271611,
+      "precision": 0.3016937191249118,
+      "recall": 0.4930795847750865,
+      "f1": 0.37434325744308233
+    }
+  ],
+  "best_ml_model_by_test_log_loss": "Random Forest",
+  "best_ml_model_by_test_roc_auc": "Random Forest",
+  "statsbomb_xg_is_external_benchmark": true,
+  "test_predictions_path": "/kaggle/working/phase5_60feature_outputs/test_predictions.parquet",
+  "outputs_directory": "/kaggle/working/phase5_60feature_outputs"
+}
