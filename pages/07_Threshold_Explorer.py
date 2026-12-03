@@ -24,5 +24,5 @@ fig.add_vline(x=0.249407,line_dash="dash",line_color="#34D399",annotation_text="
 fig.update_layout(**DARK_LAYOUT)
 st.plotly_chart(fig,use_container_width=True)
 st.dataframe(df,hide_index=True,use_container_width=True)
-st.success("0.249407 remains selected because it achieved the highest validation F1 among the six tested thresholds. Test results were not used to choose it.")
+st.markdown("0.249407 remains selected because it achieved the highest validation F1 among the six tested thresholds. Test results were not used to choose it.")
 st.caption("Thresholds change binary labels only; continuous xG probabilities remain unchanged.")

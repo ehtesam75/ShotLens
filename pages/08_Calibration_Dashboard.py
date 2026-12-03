@@ -52,4 +52,4 @@ if bins is not None:
 else:
     st.info("Place calibration_bins_all_models.csv in data/phase6/ or upload it above.")
 
-st.info("Random Forest mean predicted xG was 9.67%, compared with the 8.73% observed test goal rate. StatsBomb's mean xG was 8.91%. The Random Forest therefore shows modest aggregate overprediction on this held-out test set.")
+st.markdown("Random Forest mean predicted xG was 9.67%, compared with the 8.73% observed test goal rate. StatsBomb's mean xG was 8.91%. The Random Forest therefore shows modest aggregate overprediction on this held-out test set.")

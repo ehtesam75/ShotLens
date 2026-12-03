@@ -46,7 +46,7 @@ st.divider()
 st.subheader("Explore Shot Lens")
 st.write("Use the pages in the sidebar to open the xG Predictor, Shot Explorer, Player and Team Analytics, Model Laboratory, Explainable AI, Threshold Explorer, Dataset Explorer and Research & Methodology.")
 
-st.info("To activate interactive predictions, copy the saved Phase 5 model bundle into `models/`, the Phase 3 dataset into `data/phase3/`, and the Phase 5/6 outputs into their documented folders. See README.md.")
+st.markdown("To activate interactive predictions, copy the saved Phase 5 model bundle into `models/`, the Phase 3 dataset into `data/phase3/`, and the Phase 5/6 outputs into their documented folders. See README.md.")
 
 report = REPORT_DIR / "Football_xG_Machine_Learning_Final_Academic_Report.docx"
 if report.exists():

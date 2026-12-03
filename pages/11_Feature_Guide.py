@@ -63,22 +63,6 @@ def build_feature_guide():
 st.markdown(
     """
     <style>
-    .feature-guide-intro {
-      padding: 1.1rem 1.3rem;
-      border: 1px solid #2b493c;
-      border-radius: 14px;
-      background: linear-gradient(130deg, #142720, #121b18);
-      color: #dcebe3;
-      line-height: 1.55;
-    }
-    .feature-guide-note {
-      padding: .8rem 1rem;
-      border-left: 3px solid #3ccf89;
-      border-radius: 6px;
-      background: #14201d;
-      color: #d0e0d7;
-      line-height: 1.5;
-    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -87,15 +71,10 @@ st.markdown(
 st.title("Feature Guide")
 st.caption("A plain-English guide to the exact 60 inputs used by the saved xG models.")
 st.markdown(
-    """
-    <div class="feature-guide-intro">
-      Together, these features describe where a shot was taken, how it was struck,
-      the preceding play, nearby players and goalkeeper, and how much of the goal
-      mouth was visible. They describe the situation before the outcome; they do
-      not include whether the shot became a goal.
-    </div>
-    """,
-    unsafe_allow_html=True,
+    "Together, these features describe where a shot was taken, how it was struck, "
+    "the preceding play, nearby players and goalkeeper, and how much of the goal "
+    "mouth was visible. They describe the situation before the outcome; they do "
+    "not include whether the shot became a goal."
 )
 st.caption(
     "Feature meanings follow the original "
@@ -105,23 +84,16 @@ st.caption(
 )
 
 st.subheader("Reading the inputs")
-zero_col, unknown_col = st.columns(2)
-with zero_col:
-    st.markdown(
-        "<div class='feature-guide-note'><strong>Zero</strong> means the value is "
-        "known and the event/condition did not occur, or the measured count is "
-        "zero. For example, a complete frame with no nearby defenders has a "
-        "defender count of 0.</div>",
-        unsafe_allow_html=True,
-    )
-with unknown_col:
-    st.markdown(
-        "<div class='feature-guide-note'><strong>Unknown / missing</strong> means "
-        "the context was not provided or cannot be measured. It is not replaced "
-        "with zero; the saved training-fitted preprocessing handles missing "
-        "values and their indicators.</div>",
-        unsafe_allow_html=True,
-    )
+st.markdown(
+    "**Zero** means the value is known and the event/condition did not occur, or "
+    "the measured count is zero. For example, a complete frame with no nearby "
+    "defenders has a defender count of 0."
+)
+st.markdown(
+    "**Unknown / missing** means the context was not provided or cannot be "
+    "measured. It is not replaced with zero; the saved training-fitted "
+    "preprocessing handles missing values and their indicators."
+)
 
 with st.expander("Why are one_on_one and open_goal excluded?", expanded=False):
     st.write(

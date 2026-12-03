@@ -27,4 +27,4 @@ with c1:
 with c2:
     image2=st.file_uploader("Upload the local SHAP waterfall image",type=["png","jpg","jpeg"],key="water")
     if image2: st.image(image2,caption="Individual-shot SHAP explanation")
-st.info("SHAP values explain model contributions, not causal effects. The Phase 6 analysis used a reproducible sample of 1,000 held-out test shots.")
+st.markdown("SHAP values explain model contributions, not causal effects. The Phase 6 analysis used a reproducible sample of 1,000 held-out test shots.")
