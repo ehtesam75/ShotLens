@@ -1,7 +1,9 @@
 import streamlit as st
 from utils.data_loader import load_phase6_csv
 from utils.charts import bar_chart
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Player Analytics")
 st.caption("Historical player-season-team xG records from the held-out test competitions.")
 upload = st.file_uploader("Upload player_xg_min10_test_records.csv", type=["csv"])

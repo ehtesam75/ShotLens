@@ -3,7 +3,9 @@ import pandas as pd
 import plotly.express as px
 from config.project_results import SHAP_TOP15
 from utils.charts import DARK_LAYOUT
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Explainable AI — SHAP")
 st.caption("Understand how the Random Forest uses the 60 approved shot features.")
 df=pd.DataFrame(SHAP_TOP15).sort_values("mean_abs_shap")

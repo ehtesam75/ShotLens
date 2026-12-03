@@ -1,7 +1,9 @@
 import streamlit as st
 from utils.data_loader import load_shots, load_test_predictions, make_test_shot_table, data_upload_help
 from utils.charts import pitch_scatter
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Shot Explorer")
 st.caption("Explore historical non-penalty shots from the held-out test competitions.")
 with st.expander("Upload files if not installed locally"):

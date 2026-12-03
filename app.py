@@ -1,9 +1,11 @@
 import streamlit as st
 import pandas as pd
 from config.project_results import PROJECT_KPIS, TEST_METRICS
+from utils.page_layout import apply_page_layout
 from utils.paths import REPORT_DIR
 
 st.set_page_config(page_title="GoalMetrics | Football xG Analytics", page_icon="⚽", layout="wide")
+apply_page_layout()
 with open("assets/custom.css", encoding="utf-8") as f:
     st.markdown(f.read(), unsafe_allow_html=True)
 

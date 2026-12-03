@@ -3,7 +3,9 @@ import pandas as pd
 import plotly.express as px
 from config.project_results import TEST_METRICS,VALIDATION_METRICS,MODEL_CONFIGS
 from utils.charts import DARK_LAYOUT
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Machine Learning Model Laboratory")
 st.caption("Compare the four trained algorithms against StatsBomb's external xG benchmark.")
 test=pd.DataFrame(TEST_METRICS)

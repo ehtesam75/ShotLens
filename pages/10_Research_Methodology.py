@@ -3,7 +3,9 @@ import pandas as pd
 from config.feature_schema import FEATURES,EXCLUDED_FEATURES,FEATURE_GROUPS
 from config.project_results import PROJECT_KPIS,MODEL_CONFIGS,TEST_METRICS
 from utils.paths import REPORT_DIR
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Research & Methodology")
 st.subheader("Research objective")
 st.write("Estimate the probability that a non-penalty football shot becomes a goal using Decision Tree, KNN, SVM and Random Forest.")

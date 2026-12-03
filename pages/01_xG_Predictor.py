@@ -14,7 +14,9 @@ from utils.shot_features import (
     build_feature_vector,
     compute_geometry_features,
 )
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 
 def _unknown_label(value):
     return {
@@ -155,7 +157,8 @@ st.markdown(
     [data-testid="stMainBlockContainer"] {
       width: 100%;
       max-width: none !important;
-      padding: 1.1rem clamp(1rem, 2.2vw, 2.6rem) 2.3rem;
+      padding-top: 1.1rem;
+      padding-bottom: 2.3rem;
     }
     .xg-prediction-grid {
       display: grid;
@@ -360,7 +363,10 @@ st.markdown(
       .xg-prediction-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 620px) {
-      [data-testid="stMainBlockContainer"] { padding: .8rem .75rem 1.5rem; }
+      [data-testid="stMainBlockContainer"] {
+        padding-top: .8rem;
+        padding-bottom: 1.5rem;
+      }
       .xg-prediction-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
       .xg-prediction-card { padding: .85rem 1rem; }
       .xg-prediction-card__heading { min-height: 0; }

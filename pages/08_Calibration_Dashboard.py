@@ -4,7 +4,9 @@ import plotly.express as px
 from config.project_results import CALIBRATION_SUMMARY
 from utils.data_loader import load_phase6_csv
 from utils.charts import DARK_LAYOUT
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Calibration Dashboard")
 st.caption("Compare predicted scoring probabilities with observed goal frequencies.")
 

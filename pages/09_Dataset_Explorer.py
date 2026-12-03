@@ -1,7 +1,9 @@
 import streamlit as st
 import pandas as pd
 from utils.data_loader import load_shots
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Dataset Explorer")
 st.caption("Inspect the shot-level StatsBomb/Open-xG dataset.")
 uploaded=st.file_uploader("Upload Phase 3 shots.parquet",type=["parquet"])

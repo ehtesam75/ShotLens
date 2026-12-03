@@ -3,7 +3,9 @@ import pandas as pd
 import plotly.express as px
 from config.project_results import THRESHOLD_SENSITIVITY
 from utils.charts import DARK_LAYOUT
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 st.title("Threshold Explorer")
 st.caption("Explore how the Random Forest threshold changes Goal/No Goal classifications.")
 df=pd.DataFrame(THRESHOLD_SENSITIVITY)

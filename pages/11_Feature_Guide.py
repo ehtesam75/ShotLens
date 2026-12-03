@@ -3,7 +3,9 @@ import streamlit as st
 
 from config.feature_explanations import FEATURE_EXPLANATIONS
 from config.feature_schema import EXCLUDED_FEATURES, FEATURES, FEATURE_GROUPS
+from utils.page_layout import apply_page_layout
 
+apply_page_layout()
 
 CATEGORY_LABELS = {
     "Shot geometry": "Shot Geometry",
