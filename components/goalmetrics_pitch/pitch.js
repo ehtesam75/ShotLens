@@ -59,8 +59,8 @@
     if (!matrix) return { x: 0, y: 0 };
     const local = point.matrixTransform(matrix.inverse());
     return {
-      x: Math.max(0, Math.min(120, local.x)),
-      y: Math.max(0, Math.min(80, local.y)),
+      x: Math.round(Math.max(0, Math.min(120, local.x)) * 100) / 100,
+      y: Math.round(Math.max(0, Math.min(80, local.y)) * 100) / 100,
     };
   }
 

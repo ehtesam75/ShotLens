@@ -5,8 +5,10 @@ import pandas as pd
 
 from config.feature_schema import FEATURES
 from utils.artifacts import load_artifacts
+from utils.pitch_component import validate_pitch_state
 from utils.paths import DATASET_PATH, TEST_PREDICTIONS_PATH
 from utils.prediction import predict_all_models
+from utils.shot_features import build_feature_vector
 
 
 class SavedModelParityTests(unittest.TestCase):
@@ -42,6 +44,129 @@ class SavedModelParityTests(unittest.TestCase):
                     rtol=1e-8,
                     atol=1e-8,
                 )
+
+    def test_requested_pitch_scenarios_update_features_and_all_predictions(self):
+        bundle, missing = load_artifacts()
+        self.assertIsNotNone(bundle, f"Missing saved model files: {missing}")
+        model_columns = (
+            "p_goal_decision_tree",
+            "p_goal_knn",
+            "p_goal_svm",
+            "p_goal_random_forest",
+        )
+        scenarios = [
+            [
+                {"id": "gk", "role": "goalkeeper", "x": 118, "y": 40},
+            ],
+            [
+                {"id": "gk", "role": "goalkeeper", "x": 118, "y": 40},
+                {"id": "d1", "role": "defender", "x": 110, "y": 40},
+                {"id": "d2", "role": "defender", "x": 113, "y": 40},
+            ],
+            [
+                {"id": "gk", "role": "goalkeeper", "x": 116, "y": 40},
+                {"id": "d1", "role": "defender", "x": 110, "y": 40},
+                {"id": "d2", "role": "defender", "x": 113, "y": 40},
+            ],
+        ]
+        features = []
+        predictions = []
+
+        for players in scenarios:
+            state = validate_pitch_state(
+                {"players": players, "selectedId": players[0]["id"]}
+            )
+            self.assertEqual(
+                [(player["x"], player["y"]) for player in state["players"]],
+                [(player["x"], player["y"]) for player in players],
+            )
+            vector = build_feature_vector(
+                105, 40, {}, state["players"], frame_complete=True
+            )
+            features.append(vector)
+            predictions.append(
+                predict_all_models(
+                    pd.DataFrame([vector], columns=FEATURES), bundle
+                ).iloc[0]
+            )
+
+        initial, with_defenders, moved_goalkeeper = features
+        self.assertEqual(initial["n_def_within_2y"], 0)
+        self.assertEqual(initial["n_def_within_5y"], 0)
+        self.assertEqual(initial["n_def_goal_side"], 0)
+        self.assertEqual(initial["n_def_in_triangle"], 0)
+        self.assertIsNone(initial["nearest_def_dist"])
+        self.assertEqual(initial["gk_found"], 1)
+        self.assertEqual(initial["gk_dist_to_shot"], 13)
+        self.assertEqual(initial["gk_dist_to_goal_line"], 2)
+        self.assertEqual(initial["gk_dist_to_goal_center"], 2)
+        self.assertEqual(initial["gk_offset_from_shot_line"], 0)
+        self.assertEqual(initial["gk_in_triangle"], 1)
+        self.assertEqual(initial["gk_goal_side"], 1)
+        self.assertAlmostEqual(initial["goal_visible_frac"], 24 / 33)
+        self.assertEqual(initial["goal_visible_frac_no_gk"], 1)
+
+        self.assertEqual(with_defenders["n_def_within_2y"], 0)
+        self.assertEqual(with_defenders["n_def_within_5y"], 1)
+        self.assertEqual(with_defenders["n_def_goal_side"], 2)
+        self.assertEqual(with_defenders["n_def_in_triangle"], 2)
+        self.assertEqual(with_defenders["nearest_def_dist"], 5)
+        self.assertEqual(with_defenders["gk_found"], 1)
+        self.assertEqual(with_defenders["gk_dist_to_shot"], 13)
+        self.assertEqual(with_defenders["gk_dist_to_goal_line"], 2)
+        self.assertEqual(with_defenders["gk_dist_to_goal_center"], 2)
+        self.assertEqual(with_defenders["gk_offset_from_shot_line"], 0)
+        self.assertEqual(with_defenders["gk_in_triangle"], 1)
+        self.assertEqual(with_defenders["gk_goal_side"], 1)
+        self.assertAlmostEqual(with_defenders["goal_visible_frac"], 20 / 33)
+        self.assertAlmostEqual(with_defenders["goal_visible_frac_no_gk"], 20 / 33)
+
+        self.assertEqual(moved_goalkeeper["n_def_within_2y"], 0)
+        self.assertEqual(moved_goalkeeper["n_def_within_5y"], 1)
+        self.assertEqual(moved_goalkeeper["n_def_goal_side"], 2)
+        self.assertEqual(moved_goalkeeper["n_def_in_triangle"], 2)
+        self.assertEqual(moved_goalkeeper["nearest_def_dist"], 5)
+        self.assertEqual(moved_goalkeeper["gk_found"], 1)
+        self.assertEqual(moved_goalkeeper["gk_dist_to_shot"], 11)
+        self.assertEqual(moved_goalkeeper["gk_dist_to_goal_line"], 4)
+        self.assertEqual(moved_goalkeeper["gk_dist_to_goal_center"], 4)
+        self.assertEqual(moved_goalkeeper["gk_offset_from_shot_line"], 0)
+        self.assertEqual(moved_goalkeeper["gk_in_triangle"], 1)
+        self.assertEqual(moved_goalkeeper["gk_goal_side"], 1)
+        self.assertAlmostEqual(moved_goalkeeper["goal_visible_frac"], 20 / 33)
+        self.assertAlmostEqual(moved_goalkeeper["goal_visible_frac_no_gk"], 20 / 33)
+
+        actual_predictions = np.asarray(
+            [
+                [float(prediction[column]) for column in model_columns]
+                for prediction in predictions
+            ]
+        )
+        expected_predictions = np.asarray(
+            [
+                [
+                    0.32298136645962733,
+                    0.32421980155559194,
+                    0.6308222041858277,
+                    0.238162572601454,
+                ],
+                [
+                    0.18396946564885497,
+                    0.1773391666347252,
+                    0.15769168911769996,
+                    0.18919700857250246,
+                ],
+                [
+                    0.25360954174513495,
+                    0.2167036480364249,
+                    0.17707066551641573,
+                    0.22994102777033598,
+                ],
+            ]
+        )
+        np.testing.assert_allclose(
+            actual_predictions, expected_predictions, rtol=1e-8, atol=1e-8
+        )
 
 
 if __name__ == "__main__":

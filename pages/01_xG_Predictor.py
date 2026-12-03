@@ -9,9 +9,7 @@ from utils.data_loader import load_phase6_csv
 from utils.pitch_component import interactive_pitch
 from utils.prediction import add_classifications, predict_all_models
 from utils.shot_features import (
-    FRAME_FEATURES,
     build_feature_vector,
-    compute_frame_features,
     compute_geometry_features,
 )
 
@@ -64,20 +62,26 @@ with left:
     )
 
     frame_complete = st.checkbox(
-        "I entered the complete available freeze frame",
-        value=st.session_state.get("frame_complete", False),
-        key="frame_complete",
+        "Use current pitch placements as the complete freeze frame for prediction",
+        value=st.session_state.get("use_placed_frame_features", True),
+        key="use_placed_frame_features",
         help=(
-            "Leave unchecked if you placed only some players. Partial-frame "
-            "counts are shown for inspection but are sent to the model as unknown."
+            "When checked, the model uses the calculated features from the players "
+            "currently on the pitch. Add all relevant players for the scenario. "
+            "Uncheck this to send freeze-frame features as unknown."
         ),
     )
     if shooter is None:
         st.info("Choose Shooter, then click the pitch to place the shot.")
     if frame_players and not frame_complete:
         st.warning(
-            "The freeze frame is marked partial. Position-derived counts and "
-            "visibility are withheld from the model rather than treated as zero."
+            "Freeze-frame features are excluded from the model and treated as "
+            "unknown. Check the option above to score the current player placements."
+        )
+    elif frame_complete:
+        st.caption(
+            "Predictions use only the markers currently on the pitch; unplaced "
+            "players are not included in this scenario."
         )
 
 with right:
@@ -276,31 +280,37 @@ with right:
             with st.expander(f"Unknown features ({len(unavailable)})"):
                 st.code(", ".join(unavailable))
 
-        preview_frame = compute_frame_features(
-            shooter["x"],
-            shooter["y"],
-            frame_players,
-            frame_available=bool(frame_players) or frame_complete,
-        )
-        preview_rows = [
-            ("distance", feature_vector["distance"], "pitch yards"),
-            ("angle", feature_vector["angle"], "radians"),
-            ("dx", feature_vector["dx"], "pitch yards"),
-            ("dy_abs", feature_vector["dy_abs"], "pitch yards"),
-        ]
-        preview_rows.extend(
-            (name, preview_frame[name], "feature value")
-            for name in FRAME_FEATURES
-        )
-        st.dataframe(
-            pd.DataFrame(preview_rows, columns=["Automatic feature", "Value", "Units"]),
-            hide_index=True,
-            use_container_width=True,
-        )
-        if frame_players and not frame_complete:
-            st.caption(
-                "Freeze-frame values above are a preview of the placed markers only; "
-                "they remain unknown in the model input until the frame is marked complete."
+        with st.expander("Debug: exact 60-feature input sent to the models"):
+            st.caption("Pitch coordinates received by Python (StatsBomb yards)")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Role": player["role"].title(),
+                            "X": player["x"],
+                            "Y": player["y"],
+                        }
+                        for player in players
+                    ],
+                    columns=["Role", "X", "Y"],
+                ),
+                hide_index=True,
+                use_container_width=True,
+            )
+            st.dataframe(
+                pd.DataFrame(
+                    {
+                        "Feature": FEATURES,
+                        "Model input": [feature_vector[name] for name in FEATURES],
+                        "Availability": [
+                            "Known" if feature_vector[name] is not None else "Unknown"
+                            for name in FEATURES
+                        ],
+                    }
+                ),
+                hide_index=True,
+                use_container_width=True,
+                height=450,
             )
 
         if missing_bundle:
@@ -334,7 +344,7 @@ with right:
                 with column:
                     probability = float(probabilities[probability_field].iloc[0])
                     threshold_name = name.replace(" · Primary", "")
-                    column.metric(name, f"{probability:.1%}")
+                    column.metric(name, f"{probability:.6f}")
                     column.caption(
                         f"Threshold {thresholds[threshold_name]:.3f} · "
                         f"{'Goal' if probabilities[class_field].iloc[0] else 'No goal'}"
@@ -342,8 +352,71 @@ with right:
 
             st.success(
                 "Primary Random Forest xG: "
-                f"{float(probabilities['p_goal_random_forest'].iloc[0]):.1%}"
+                f"{float(probabilities['p_goal_random_forest'].iloc[0]):.6f}"
             )
+
+            model_probabilities = {
+                name: float(probabilities[field].iloc[0])
+                for name, field, _ in model_fields
+            }
+            current_snapshot = {
+                "features": feature_vector,
+                "probabilities": model_probabilities,
+            }
+            snapshot_key = "xg_pitch_scenario_snapshot"
+            previous_snapshot = st.session_state.get(snapshot_key)
+            if (
+                isinstance(previous_snapshot, dict)
+                and isinstance(previous_snapshot.get("features"), dict)
+                and isinstance(previous_snapshot.get("probabilities"), dict)
+                and previous_snapshot.get("features") != feature_vector
+            ):
+                feature_changes = []
+                previous_features = previous_snapshot["features"]
+                for name in FEATURES:
+                    before = previous_features.get(name)
+                    after = feature_vector[name]
+                    if before == after:
+                        continue
+                    delta = (
+                        after - before
+                        if isinstance(before, (int, float))
+                        and isinstance(after, (int, float))
+                        else None
+                    )
+                    feature_changes.append(
+                        {
+                            "Feature": name,
+                            "Previous": before,
+                            "Current": after,
+                            "Change": delta,
+                        }
+                    )
+                probability_changes = [
+                    {
+                        "Model": name,
+                        "Previous": previous_snapshot["probabilities"][name],
+                        "Current": value,
+                        "Change": value - previous_snapshot["probabilities"][name],
+                    }
+                    for name, value in model_probabilities.items()
+                ]
+                st.subheader("Changes from the previous scenario")
+                if feature_changes:
+                    st.dataframe(
+                        pd.DataFrame(feature_changes),
+                        hide_index=True,
+                        use_container_width=True,
+                    )
+                else:
+                    st.caption("No model-input features changed.")
+                st.dataframe(
+                    pd.DataFrame(probability_changes),
+                    hide_index=True,
+                    use_container_width=True,
+                )
+            st.session_state[snapshot_key] = current_snapshot
+
             with st.expander("Saved global SHAP context"):
                 shap_importance = load_phase6_csv("shap_feature_importance.csv")
                 if shap_importance is None:
