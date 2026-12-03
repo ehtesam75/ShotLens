@@ -32,6 +32,7 @@ def validate_pitch_state(state: Any) -> dict[str, Any]:
     cleaned_players = []
     seen_ids: set[str] = set()
     role_counts = {role: 0 for role in ROLE_LIMITS}
+    used_display_ids = {role: set() for role in ROLE_LIMITS}
     for player in players:
         if not isinstance(player, dict):
             raise ValueError("Each pitch player must be an object.")
@@ -49,10 +50,48 @@ def validate_pitch_state(state: Any) -> dict[str, Any]:
         if not math.isfinite(x) or not math.isfinite(y) or not (0 <= x <= 120 and 0 <= y <= 80):
             raise ValueError("Player coordinates must lie within the 120 x 80 pitch.")
 
-        seen_ids.add(player_id)
         role_counts[role] += 1
+        if role_counts[role] > ROLE_LIMITS[role]:
+            raise ValueError(
+                f"Pitch state exceeds the {ROLE_LIMITS[role]} {role} limit."
+            )
+
+        display_id = player.get("displayId")
+        if role in {"shooter", "goalkeeper"}:
+            expected_display_id = "S" if role == "shooter" else "G"
+            if display_id is not None and display_id != expected_display_id:
+                raise ValueError(f"{role.title()} display ID must be {expected_display_id}.")
+            display_id = expected_display_id
+        else:
+            prefix = "D" if role == "defender" else "T"
+            if display_id is None:
+                number = 1
+                while f"{prefix}{number}" in used_display_ids[role]:
+                    number += 1
+                display_id = f"{prefix}{number}"
+            suffix = display_id[len(prefix):] if isinstance(display_id, str) else ""
+            if (
+                not isinstance(display_id, str)
+                or not display_id.startswith(prefix)
+                or not suffix.isascii()
+                or not suffix.isdecimal()
+                or str(int(suffix)) != suffix
+                or not 1 <= int(suffix) <= ROLE_LIMITS[role]
+            ):
+                raise ValueError(f"{role.title()} display ID must be {prefix}1 through {prefix}{ROLE_LIMITS[role]}.")
+            if display_id in used_display_ids[role]:
+                raise ValueError(f"{role.title()} display IDs must be unique.")
+
+        seen_ids.add(player_id)
+        used_display_ids[role].add(display_id)
         cleaned_players.append(
-            {"id": player_id, "role": role, "x": x, "y": y}
+            {
+                "id": player_id,
+                "role": role,
+                "displayId": display_id,
+                "x": x,
+                "y": y,
+            }
         )
 
     for role, count in role_counts.items():

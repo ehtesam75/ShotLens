@@ -20,11 +20,47 @@
   let lastArgsState = "";
   let heightFrame = 0;
 
+  function nextDisplayId(role, players = state.players) {
+    const prefix = role === "defender" ? "D" : "T";
+    const used = new Set(
+      players
+        .filter((player) => player.role === role)
+        .map((player) => player.displayId),
+    );
+    for (let number = 1; number <= limits[role]; number += 1) {
+      const displayId = `${prefix}${number}`;
+      if (!used.has(displayId)) return displayId;
+    }
+    return null;
+  }
+
   function cloneState(value) {
+    const used = { defender: new Set(), teammate: new Set() };
+    const players = [];
+    for (const original of Array.isArray(value?.players) ? value.players : []) {
+      const player = { ...original };
+      if (player.role === "shooter" || player.role === "goalkeeper") {
+        player.displayId = player.role === "shooter" ? "S" : "G";
+      } else if (player.role === "defender" || player.role === "teammate") {
+        const prefix = player.role === "defender" ? "D" : "T";
+        const suffix = String(player.displayId || "").slice(prefix.length);
+        const number = Number(suffix);
+        const validId =
+          String(number) === suffix &&
+          number >= 1 &&
+          number <= limits[player.role] &&
+          !used[player.role].has(player.displayId);
+        if (!validId) {
+          let nextNumber = 1;
+          while (used[player.role].has(`${prefix}${nextNumber}`)) nextNumber += 1;
+          player.displayId = `${prefix}${nextNumber}`;
+        }
+        used[player.role].add(player.displayId);
+      }
+      players.push(player);
+    }
     return {
-      players: Array.isArray(value?.players)
-        ? value.players.map((player) => ({ ...player }))
-        : [],
+      players,
       selectedId: value?.selectedId ?? null,
     };
   }
@@ -77,13 +113,15 @@
   function updateMarkerScale() {
     const pixelsPerPitchUnit = svg.getBoundingClientRect().width / 120;
     if (!pixelsPerPitchUnit) return;
-    const radius = Math.max(1.45, Math.min(3.2, 8 / pixelsPerPitchUnit));
     const labelSize = Math.max(1.5, Math.min(4, 12 / pixelsPerPitchUnit));
     playersLayer.querySelectorAll("[data-player-id]").forEach((group) => {
       const player = state.players.find(
         (item) => item.id === group.getAttribute("data-player-id"),
       );
       if (!player) return;
+      const labelLength = player.displayId.length;
+      const radiusPixels = labelLength >= 3 ? 13 : labelLength === 2 ? 11 : 8.5;
+      const radius = Math.max(1.45, Math.min(5.2, radiusPixels / pixelsPerPitchUnit));
       const circle = group.querySelector("circle");
       const label = group.querySelector(".number");
       if (circle) {
@@ -95,10 +133,10 @@
 
   function drawPlayers() {
     playersLayer.replaceChildren();
-    state.players.forEach((player, index) => {
+    state.players.forEach((player) => {
       const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
       group.setAttribute("data-player-id", player.id);
-      group.setAttribute("aria-label", `${roleNames[player.role]} ${index + 1}`);
+      group.setAttribute("aria-label", `${roleNames[player.role]} ${player.displayId}`);
       const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
       circle.setAttribute("cx", player.x);
       circle.setAttribute("cy", player.y);
@@ -111,7 +149,7 @@
       number.setAttribute("x", player.x);
       number.setAttribute("y", player.y);
       number.setAttribute("class", "number");
-      number.textContent = player.role === "shooter" ? "S" : String(index + 1);
+      number.textContent = player.displayId;
       group.append(circle, number);
       playersLayer.append(group);
     });
@@ -134,7 +172,12 @@
         existing.y = point.y;
         state.selectedId = existing.id;
       } else {
-        const player = { id: crypto.randomUUID(), role, ...point };
+        const player = {
+          id: crypto.randomUUID(),
+          role,
+          displayId: role === "goalkeeper" ? "G" : "S",
+          ...point,
+        };
         state.players.push(player);
         state.selectedId = player.id;
       }
@@ -144,7 +187,12 @@
         status.textContent = `Maximum ${limits[role]} ${roleNames[role].toLowerCase()}${limits[role] === 1 ? "" : "s"}.`;
         return;
       }
-      const player = { id: crypto.randomUUID(), role, ...point };
+      const player = {
+        id: crypto.randomUUID(),
+        role,
+        displayId: role === "goalkeeper" ? "G" : nextDisplayId(role),
+        ...point,
+      };
       state.players.push(player);
       state.selectedId = player.id;
     }

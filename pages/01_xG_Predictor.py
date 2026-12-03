@@ -1,13 +1,15 @@
+import html
 import math
 
 import pandas as pd
 import streamlit as st
 
+from config.feature_explanations import FEATURE_EXPLANATIONS
 from config.feature_schema import EXCLUDED_FEATURES, FEATURES, FEATURE_GROUPS
 from utils.artifacts import load_artifacts
 from utils.data_loader import load_phase6_csv
 from utils.pitch_component import interactive_pitch
-from utils.prediction import add_classifications, predict_all_models
+from utils.prediction import predict_all_models
 from utils.shot_features import (
     build_feature_vector,
     compute_geometry_features,
@@ -51,14 +53,13 @@ FEATURE_SOURCES = {
 }
 
 PREDICTION_MODELS = (
-    ("Decision Tree", "Decision Tree", "p_goal_decision_tree", "decision_tree_class"),
-    ("KNN", "KNN", "p_goal_knn", "knn_class"),
-    ("SVM", "SVM", "p_goal_svm", "svm_class"),
+    ("Decision Tree", "Decision Tree", "p_goal_decision_tree"),
+    ("KNN", "KNN", "p_goal_knn"),
+    ("SVM", "SVM", "p_goal_svm"),
     (
         "Random Forest",
         "Random Forest · Primary",
         "p_goal_random_forest",
-        "random_forest_class",
     ),
 )
 
@@ -71,19 +72,70 @@ def _feature_status(baseline, current):
     return "Changed since baseline" if baseline != current else "Unchanged"
 
 
-def _prediction_cards_html(probabilities=None, thresholds=None):
+def _section_heading(label, explanation, level=3):
+    safe_label = html.escape(label)
+    safe_explanation = html.escape(explanation, quote=True)
+    return (
+        f'<h{level} class="xg-section-heading xg-section-heading--{level}">'
+        f"<span>{safe_label}</span>"
+        f'<span class="xg-info-icon" role="img" tabindex="0" '
+        f'title="{safe_explanation}" aria-label="{safe_explanation}">ⓘ</span>'
+        f"</h{level}>"
+    )
+
+
+def _feature_name_html(name):
+    safe_name = html.escape(str(name))
+    explanation = FEATURE_EXPLANATIONS.get(str(name))
+    if explanation is None:
+        return safe_name
+    safe_explanation = html.escape(explanation, quote=True)
+    accessible_label = html.escape(f"{name}: {explanation}", quote=True)
+    return (
+        f'<span class="xg-feature-name" tabindex="0" data-tooltip="{safe_explanation}" '
+        f'aria-label="{accessible_label}">{safe_name}</span>'
+    )
+
+
+def _diagnostic_cell_html(value):
+    if value is None or pd.isna(value):
+        return "—"
+    if str(value) in FEATURE_EXPLANATIONS:
+        return _feature_name_html(value)
+    return html.escape(str(value))
+
+
+def _diagnostic_table_html(dataframe, max_height=450):
+    headers = "".join(
+        f"<th scope='col'>{html.escape(str(column))}</th>"
+        for column in dataframe.columns
+    )
+    rows = "".join(
+        "<tr>"
+        + "".join(f"<td>{_diagnostic_cell_html(value)}</td>" for value in row)
+        + "</tr>"
+        for row in dataframe.itertuples(index=False, name=None)
+    )
+    return (
+        f'<div class="xg-diagnostic-table-wrap" style="max-height:{int(max_height)}px">'
+        f"<table class='xg-diagnostic-table'><thead><tr>{headers}</tr></thead>"
+        f"<tbody>{rows}</tbody></table></div>"
+    )
+
+
+def _feature_list_html(features):
+    items = "".join(
+        f'<span class="xg-feature-chip">{_feature_name_html(name)}</span>'
+        for name in features
+    )
+    return f'<div class="xg-feature-list">{items}</div>'
+
+
+def _prediction_cards_html(probabilities=None):
     cards = []
-    thresholds = thresholds or {}
-    for name, _, probability_field, class_field in PREDICTION_MODELS:
+    for name, _, probability_field in PREDICTION_MODELS:
         value = None if probabilities is None else probabilities.get(probability_field)
-        threshold = thresholds.get(name)
-        classification = (
-            "Awaiting shot"
-            if probabilities is None
-            else "Goal" if probabilities.get(class_field) else "No Goal"
-        )
         probability_text = "—" if value is None else f"{float(value):.2%}"
-        threshold_text = "—" if threshold is None else f"{float(threshold):.2%}"
         primary = " xg-prediction-card--primary" if name == "Random Forest" else ""
         badge = (
             '<span class="xg-primary-badge">Primary xG</span>'
@@ -95,11 +147,7 @@ def _prediction_cards_html(probabilities=None, thresholds=None):
             f'<div class="xg-prediction-card__heading">{name}{badge}</div>'
             '<div class="xg-prediction-card__label">Scoring probability · xG</div>'
             f'<div class="xg-prediction-card__value">{probability_text}</div>'
-            '<div class="xg-prediction-card__meta">'
-            f'<span>Classification threshold</span><strong>{threshold_text}</strong>'
-            "</div><div class=\"xg-prediction-card__meta\">"
-            f"<span>Classification</span><strong>{classification}</strong>"
-            "</div></div>"
+            "</div>"
         )
     return f'<div class="xg-prediction-grid">{"".join(cards)}</div>'
 
@@ -170,21 +218,10 @@ st.markdown(
       white-space: nowrap;
     }
     .xg-prediction-card--primary .xg-prediction-card__value { color: #7ce9a8; }
-    .xg-prediction-card__meta {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: .2rem .7rem;
-      padding-top: .4rem;
-      color: #afc1b8;
-      font-size: .78rem;
-      line-height: 1.35;
-    }
-    .xg-prediction-card__meta strong { color: #e7f2ec; }
     .xg-pitch-summary {
       display: flex;
       flex-wrap: wrap;
-      gap: .45rem;
+      gap: .65rem;
       margin: .35rem 0 .25rem;
     }
     .xg-pitch-summary span {
@@ -223,6 +260,135 @@ st.markdown(
       line-height: 1.25;
       white-space: nowrap;
     }
+    .xg-section-heading {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      margin: .25rem 0 .55rem;
+      color: #e8f4ed;
+      font-size: 1.2rem;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    .xg-section-heading--4 {
+      margin: .45rem 0 .35rem;
+      font-size: .98rem;
+    }
+    .xg-info-icon {
+      display: inline-grid;
+      place-items: center;
+      width: 1rem;
+      height: 1rem;
+      flex: 0 0 1rem;
+      border: 1px solid #6c8c7a;
+      border-radius: 50%;
+      color: #a9c5b4;
+      font-size: .68rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: help;
+      opacity: .8;
+      margin-left: .1rem;
+    }
+    .xg-info-icon:hover, .xg-info-icon:focus-visible {
+      border-color: #9ce8b7;
+      color: #b4f4c8;
+      opacity: 1;
+    }
+    .xg-feature-name {
+      position: relative;
+      display: inline-block;
+      cursor: help;
+      text-decoration: underline dotted #789887;
+      text-underline-offset: 2px;
+    }
+    .xg-feature-name::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      z-index: 1000;
+      left: 0;
+      bottom: calc(100% + .4rem);
+      width: max-content;
+      max-width: min(320px, calc(100vw - 24px));
+      padding: .55rem .7rem;
+      border: 1px solid #496555;
+      border-radius: 8px;
+      background: #101b17;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+      color: #edf7f0;
+      font-size: .78rem;
+      font-weight: 400;
+      line-height: 1.45;
+      text-align: left;
+      text-decoration: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(.2rem);
+      transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
+    }
+    .xg-feature-name:hover::after,
+    .xg-feature-name:focus-visible::after {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .xg-feature-name:focus-visible {
+      outline: 1px solid #9ce8b7;
+      outline-offset: 2px;
+    }
+    .xg-feature-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem;
+      padding: .5rem 0;
+    }
+    .xg-feature-chip {
+      padding: .22rem .45rem;
+      border: 1px solid #344d41;
+      border-radius: 6px;
+      background: #14201d;
+      color: #d2e3d9;
+      font-size: .78rem;
+    }
+    .xg-diagnostic-table-wrap {
+      max-width: 100%;
+      overflow: auto;
+      margin: .5rem 0 .9rem;
+      border: 1px solid #2b4038;
+      border-radius: 8px;
+    }
+    .xg-diagnostic-table-wrap:has(.xg-feature-name:hover),
+    .xg-diagnostic-table-wrap:has(.xg-feature-name:focus-visible) {
+      position: relative;
+      z-index: 20;
+      max-height: none !important;
+      overflow: visible;
+    }
+    .xg-diagnostic-table {
+      width: 100%;
+      min-width: 540px;
+      border-collapse: collapse;
+      color: #dcebe3;
+      font-size: .8rem;
+      line-height: 1.4;
+    }
+    .xg-diagnostic-table th, .xg-diagnostic-table td {
+      padding: .48rem .6rem;
+      border-bottom: 1px solid #2b4038;
+      text-align: left;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    .xg-diagnostic-table th {
+      position: sticky;
+      top: 0;
+      background: #192720;
+      color: #afc8b8;
+      font-weight: 650;
+    }
     div[data-testid="stMetricLabel"] { white-space: normal; overflow: visible; }
     div[data-testid="stMetricValue"] { overflow: visible; }
     div[data-testid="stMetricValue"] > div { white-space: normal; overflow-wrap: anywhere; }
@@ -251,8 +417,7 @@ st.caption(
 )
 st.markdown("### Latest predictions")
 st.caption(
-    "Probabilities are continuous xG estimates; classification thresholds are shown "
-    "separately. Random Forest is the primary xG model."
+    "Probabilities are continuous xG estimates. Random Forest is the primary xG model."
 )
 prediction_placeholder = st.empty()
 prediction_placeholder.markdown(
@@ -264,7 +429,13 @@ bundle, missing_bundle = load_artifacts()
 left, right = st.columns([1.42, 1], gap="large")
 
 with left:
-    st.subheader("Interactive pitch")
+    st.markdown(
+        _section_heading(
+            "Interactive pitch",
+            "Place the shooter and supporting players. Drag markers to reposition them; coordinates use the StatsBomb 120 × 80 pitch.",
+        ),
+        unsafe_allow_html=True,
+    )
     st.caption(
         "Attacking toward the right-hand goal · StatsBomb coordinates (120 × 80 yards)"
     )
@@ -278,6 +449,14 @@ with left:
         st.stop()
     st.session_state["goalmetrics_pitch_state"] = pitch_state
     players = pitch_state["players"]
+    st.markdown(
+        _section_heading(
+            "Goalkeeper Context",
+            "Use the Goalkeeper tool to place the green G marker. Its position determines the goalkeeper distance, alignment, triangle and goal-visibility features.",
+            level=4,
+        ),
+        unsafe_allow_html=True,
+    )
     frame_players = [player for player in players if player["role"] != "shooter"]
     shooter = next(
         (player for player in players if player["role"] == "shooter"), None
@@ -323,7 +502,13 @@ with left:
         st.caption("Only the players currently placed on the pitch are included.")
 
 with right:
-    st.subheader("Shot information")
+    st.markdown(
+        _section_heading(
+            "Shot Information",
+            "Enter known shot and possession context. Leave unavailable details unknown rather than guessing values.",
+        ),
+        unsafe_allow_html=True,
+    )
     detail_columns = st.columns(2)
     body_part = detail_columns[0].selectbox(
         "Body part",
@@ -385,11 +570,20 @@ with right:
             "</div>",
             unsafe_allow_html=True,
         )
+        st.markdown(
+            _section_heading(
+                "Shooting Angle",
+                "Automatic mode uses the pitch-derived angle in radians. Manual override replaces only that feature value.",
+                level=4,
+            ),
+            unsafe_allow_html=True,
+        )
         angle_mode = st.radio(
             "Shooting angle",
             ["Automatic", "Manual override"],
             horizontal=True,
             key="angle_mode",
+            label_visibility="collapsed",
         )
         angle_override = None
         if angle_mode == "Manual override":
@@ -524,7 +718,13 @@ with right:
         available = [name for name in FEATURES if feature_vector[name] is not None]
         unavailable = [name for name in FEATURES if feature_vector[name] is None]
 
-        st.subheader("Feature availability")
+        st.markdown(
+            _section_heading(
+                "Feature Availability",
+                "Shows how many of the 60 model inputs are known. Unknown values remain missing and are handled by the saved preprocessing pipeline.",
+            ),
+            unsafe_allow_html=True,
+        )
         st.metric("Known model inputs", f"{len(available)} / {len(FEATURES)}")
         if unavailable:
             st.warning(
@@ -532,27 +732,22 @@ with right:
                 "training-fitted imputers; they are not replaced with guessed zeros."
             )
             with st.expander(f"Unknown features ({len(unavailable)})"):
-                st.code(", ".join(unavailable))
+                st.markdown(_feature_list_html(unavailable), unsafe_allow_html=True)
 
         if missing_bundle:
             st.error("Saved Phase 5 model files are missing:")
             st.code("\n".join(missing_bundle))
         elif bundle is not None:
             probabilities = predict_all_models(values, bundle)
-            probabilities = add_classifications(
-                probabilities, bundle["summary"]["validation_selected_thresholds"]
-            )
-            thresholds = bundle["summary"]["validation_selected_thresholds"]
             prediction_placeholder.markdown(
                 _prediction_cards_html(
                     probabilities.iloc[0].to_dict(),
-                    thresholds,
                 ),
                 unsafe_allow_html=True,
             )
             model_probabilities = {
                 snapshot_name: float(probabilities[field].iloc[0])
-                for _, snapshot_name, field, _ in PREDICTION_MODELS
+                for _, snapshot_name, field in PREDICTION_MODELS
             }
             current_snapshot = {
                 "features": feature_vector,
@@ -631,7 +826,15 @@ with right:
                     for name, value in model_probabilities.items()
                 ]
 
-            with st.expander("Feature diagnostics: baseline, current, and model inputs"):
+            st.markdown(
+                _section_heading(
+                    "Feature Diagnostics",
+                    "Compare the current 60-feature vector with the baseline and previous scenario, including feature values and all four model probabilities.",
+                    level=4,
+                ),
+                unsafe_allow_html=True,
+            )
+            with st.expander("View diagnostic tables", expanded=False):
                 st.caption(
                     "The first scored scenario becomes the baseline. Use the button "
                     "above to replace it; every row follows the canonical 60-feature order."
@@ -658,15 +861,14 @@ with right:
                     hide_index=True,
                     use_container_width=True,
                 )
-                st.dataframe(
-                    feature_audit,
-                    hide_index=True,
-                    use_container_width=True,
-                    height=450,
+                st.markdown(
+                    _diagnostic_table_html(feature_audit),
+                    unsafe_allow_html=True,
                 )
                 st.caption("Exact current 60-feature values sent to the saved models")
-                st.dataframe(
-                    pd.DataFrame(
+                st.markdown(
+                    _diagnostic_table_html(
+                        pd.DataFrame(
                         {
                             "Feature": FEATURES,
                             "Model input": [feature_vector[name] for name in FEATURES],
@@ -675,10 +877,9 @@ with right:
                                 for name in FEATURES
                             ],
                         }
+                        )
                     ),
-                    hide_index=True,
-                    use_container_width=True,
-                    height=450,
+                    unsafe_allow_html=True,
                 )
                 baseline_probability_changes = [
                     {
@@ -700,10 +901,9 @@ with right:
                 )
                 if previous_is_valid:
                     if feature_changes:
-                        st.dataframe(
-                            pd.DataFrame(feature_changes),
-                            hide_index=True,
-                            use_container_width=True,
+                        st.markdown(
+                            _diagnostic_table_html(pd.DataFrame(feature_changes)),
+                            unsafe_allow_html=True,
                         )
                     else:
                         st.caption("No model-input features changed.")
@@ -726,10 +926,9 @@ with right:
                         "Global mean absolute SHAP values from Phase 6; these are "
                         "not per-shot explanations."
                     )
-                    st.dataframe(
-                        shap_importance.head(10),
-                        hide_index=True,
-                        use_container_width=True,
+                    st.markdown(
+                        _diagnostic_table_html(shap_importance.head(10), max_height=350),
+                        unsafe_allow_html=True,
                     )
     else:
         st.info("Place a shooter to build and score the 60-feature input.")

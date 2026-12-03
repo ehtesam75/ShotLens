@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from config.feature_schema import EXCLUDED_FEATURES, FEATURES
+from config.feature_explanations import FEATURE_EXPLANATIONS
 from utils.pitch_component import validate_pitch_state
 from utils.paths import DATASET_PATH
 from utils.shot_features import (
@@ -190,6 +191,9 @@ class FeatureVectorTests(unittest.TestCase):
 
 
 class PitchStateValidationTests(unittest.TestCase):
+    def test_feature_explanations_cover_the_canonical_schema(self):
+        self.assertEqual(set(FEATURE_EXPLANATIONS), set(FEATURES))
+
     def test_player_role_limits_are_enforced(self):
         defenders = [
             {"id": f"d{index}", "role": "defender", "x": 50, "y": 30}
@@ -206,6 +210,100 @@ class PitchStateValidationTests(unittest.TestCase):
                         {"id": "d1", "role": "defender", "x": 121, "y": 40}
                     ],
                     "selectedId": "d1",
+                }
+            )
+
+    def test_display_ids_are_independent_stable_and_migrated(self):
+        state = validate_pitch_state(
+            {
+                "players": [
+                    {"id": "shooter", "role": "shooter", "x": 105, "y": 40},
+                    {
+                        "id": "d1",
+                        "role": "defender",
+                        "displayId": "D1",
+                        "x": 110,
+                        "y": 40,
+                    },
+                    {
+                        "id": "d3",
+                        "role": "defender",
+                        "displayId": "D3",
+                        "x": 113,
+                        "y": 42,
+                    },
+                    {"id": "a1", "role": "teammate", "x": 111, "y": 37},
+                    {"id": "gk", "role": "goalkeeper", "x": 118, "y": 40},
+                ],
+                "selectedId": "d3",
+            }
+        )
+        identifiers = {
+            player["id"]: player["displayId"] for player in state["players"]
+        }
+        self.assertEqual(
+            identifiers,
+            {"shooter": "S", "d1": "D1", "d3": "D3", "a1": "T1", "gk": "G"},
+        )
+
+        moved = [
+            {**player, "x": 112}
+            if player["id"] == "d3"
+            else player
+            for player in state["players"]
+        ]
+        moved_state = validate_pitch_state(
+            {"players": moved, "selectedId": "d3"}
+        )
+        self.assertEqual(moved_state["players"][2]["displayId"], "D3")
+        self.assertEqual(moved_state["players"][2]["x"], 112)
+
+        after_removal_and_addition = [
+            player for player in moved_state["players"] if player["id"] != "d1"
+        ]
+        after_removal_and_addition.append(
+            {"id": "d2", "role": "defender", "x": 109, "y": 38}
+        )
+        final_state = validate_pitch_state(
+            {"players": after_removal_and_addition, "selectedId": "d2"}
+        )
+        final_ids = {
+            player["id"]: player["displayId"] for player in final_state["players"]
+        }
+        self.assertEqual(final_ids["d3"], "D3")
+        self.assertEqual(final_ids["d2"], "D1")
+        self.assertEqual(final_ids["a1"], "T1")
+        self.assertEqual(final_ids["gk"], "G")
+
+    def test_invalid_or_duplicate_display_ids_are_rejected(self):
+        duplicate_defenders = [
+            {
+                "id": f"d{index}",
+                "role": "defender",
+                "displayId": "D1",
+                "x": 50,
+                "y": 30,
+            }
+            for index in range(2)
+        ]
+        with self.assertRaisesRegex(ValueError, "display IDs must be unique"):
+            validate_pitch_state(
+                {"players": duplicate_defenders, "selectedId": None}
+            )
+
+        with self.assertRaisesRegex(ValueError, "display ID must be G"):
+            validate_pitch_state(
+                {
+                    "players": [
+                        {
+                            "id": "gk",
+                            "role": "goalkeeper",
+                            "displayId": "G1",
+                            "x": 118,
+                            "y": 40,
+                        }
+                    ],
+                    "selectedId": "gk",
                 }
             )
 
