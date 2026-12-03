@@ -3,7 +3,7 @@ import math
 import pandas as pd
 import streamlit as st
 
-from config.feature_schema import EXCLUDED_FEATURES, FEATURES
+from config.feature_schema import EXCLUDED_FEATURES, FEATURES, FEATURE_GROUPS
 from utils.artifacts import load_artifacts
 from utils.data_loader import load_phase6_csv
 from utils.pitch_component import interactive_pitch
@@ -30,6 +30,33 @@ def _tri_state(label, key, disabled=False):
         key=key,
         disabled=disabled,
     )
+
+
+_FEATURE_SOURCE_BY_GROUP = {
+    "Shot geometry": "Pitch: shooter coordinates / shooting-angle control",
+    "Body part": "Manual: body-part selector",
+    "Shot technique": "Manual: shot-technique selector",
+    "Shot type and play pattern": "Manual: shot-type and play-pattern selectors",
+    "Shot context": "Manual: shot-context controls",
+    "Preceding pass": "Manual: preceding-pass controls",
+    "Possession context": "Manual: carry and possession-duration controls",
+    "Freeze-frame context": "Pitch: player roles and positions / frame-completeness toggle",
+    "Goalkeeper context": "Pitch: goalkeeper placement",
+    "Goal visibility": "Pitch: defenders and goalkeeper placements",
+}
+FEATURE_SOURCES = {
+    feature: _FEATURE_SOURCE_BY_GROUP[group]
+    for group, group_features in FEATURE_GROUPS.items()
+    for feature in group_features
+}
+
+
+def _feature_status(baseline, current):
+    if current is None:
+        return "Now unknown / imputed" if baseline is not None else "Unknown / imputed"
+    if baseline is None:
+        return "Now available"
+    return "Changed since baseline" if baseline != current else "Unchanged"
 
 
 st.title("⚽ Interactive xG Shot Simulator")
@@ -280,39 +307,6 @@ with right:
             with st.expander(f"Unknown features ({len(unavailable)})"):
                 st.code(", ".join(unavailable))
 
-        with st.expander("Debug: exact 60-feature input sent to the models"):
-            st.caption("Pitch coordinates received by Python (StatsBomb yards)")
-            st.dataframe(
-                pd.DataFrame(
-                    [
-                        {
-                            "Role": player["role"].title(),
-                            "X": player["x"],
-                            "Y": player["y"],
-                        }
-                        for player in players
-                    ],
-                    columns=["Role", "X", "Y"],
-                ),
-                hide_index=True,
-                use_container_width=True,
-            )
-            st.dataframe(
-                pd.DataFrame(
-                    {
-                        "Feature": FEATURES,
-                        "Model input": [feature_vector[name] for name in FEATURES],
-                        "Availability": [
-                            "Known" if feature_vector[name] is not None else "Unknown"
-                            for name in FEATURES
-                        ],
-                    }
-                ),
-                hide_index=True,
-                use_container_width=True,
-                height=450,
-            )
-
         if missing_bundle:
             st.error("Saved Phase 5 model files are missing:")
             st.code("\n".join(missing_bundle))
@@ -365,13 +359,47 @@ with right:
             }
             snapshot_key = "xg_pitch_scenario_snapshot"
             previous_snapshot = st.session_state.get(snapshot_key)
-            if (
+            baseline_key = "xg_pitch_diagnostic_baseline"
+            baseline_snapshot = st.session_state.get(baseline_key)
+            first_scenario = not (
+                isinstance(baseline_snapshot, dict)
+                and isinstance(baseline_snapshot.get("features"), dict)
+                and isinstance(baseline_snapshot.get("probabilities"), dict)
+            )
+            if first_scenario:
+                baseline_snapshot = current_snapshot
+                st.session_state[baseline_key] = current_snapshot
+            if st.button(
+                "Set current scenario as diagnostic baseline",
+                key="set_xg_diagnostic_baseline",
+            ):
+                baseline_snapshot = current_snapshot
+                st.session_state[baseline_key] = current_snapshot
+
+            baseline_features = baseline_snapshot["features"]
+            baseline_probabilities = baseline_snapshot["probabilities"]
+            feature_audit = pd.DataFrame(
+                [
+                    {
+                        "Feature": name,
+                        "Baseline": baseline_features.get(name),
+                        "Current": feature_vector[name],
+                        "Source": FEATURE_SOURCES[name],
+                        "Status": _feature_status(
+                            baseline_features.get(name), feature_vector[name]
+                        ),
+                    }
+                    for name in FEATURES
+                ]
+            )
+            previous_is_valid = (
                 isinstance(previous_snapshot, dict)
                 and isinstance(previous_snapshot.get("features"), dict)
                 and isinstance(previous_snapshot.get("probabilities"), dict)
-                and previous_snapshot.get("features") != feature_vector
-            ):
-                feature_changes = []
+            )
+            feature_changes = []
+            probability_changes = []
+            if previous_is_valid:
                 previous_features = previous_snapshot["features"]
                 for name in FEATURES:
                     before = previous_features.get(name)
@@ -395,26 +423,97 @@ with right:
                 probability_changes = [
                     {
                         "Model": name,
-                        "Previous": previous_snapshot["probabilities"][name],
-                        "Current": value,
-                        "Change": value - previous_snapshot["probabilities"][name],
+                        "Previous": f"{previous_snapshot['probabilities'][name]:.6f}",
+                        "Current": f"{value:.6f}",
+                        "Change": f"{value - previous_snapshot['probabilities'][name]:+.6f}",
                     }
                     for name, value in model_probabilities.items()
                 ]
-                st.subheader("Changes from the previous scenario")
-                if feature_changes:
+
+            with st.expander("Feature diagnostics: baseline, current, and model inputs"):
+                st.caption(
+                    "The first scored scenario becomes the baseline. Use the button "
+                    "above to replace it; every row follows the canonical 60-feature order."
+                )
+                if first_scenario:
+                    st.info("This first scored scenario is now the diagnostic baseline.")
+                st.caption(
+                    f"Available inputs: {len(available)} / {len(FEATURES)} · "
+                    f"Unknown/imputed inputs: {len(unavailable)}"
+                )
+                st.caption("Pitch coordinates received by Python (StatsBomb yards)")
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Role": player["role"].title(),
+                                "X": player["x"],
+                                "Y": player["y"],
+                            }
+                            for player in players
+                        ],
+                        columns=["Role", "X", "Y"],
+                    ),
+                    hide_index=True,
+                    use_container_width=True,
+                )
+                st.dataframe(
+                    feature_audit,
+                    hide_index=True,
+                    use_container_width=True,
+                    height=450,
+                )
+                st.caption("Exact current 60-feature values sent to the saved models")
+                st.dataframe(
+                    pd.DataFrame(
+                        {
+                            "Feature": FEATURES,
+                            "Model input": [feature_vector[name] for name in FEATURES],
+                            "Availability": [
+                                "Known" if feature_vector[name] is not None else "Unknown / imputed"
+                                for name in FEATURES
+                            ],
+                        }
+                    ),
+                    hide_index=True,
+                    use_container_width=True,
+                    height=450,
+                )
+                baseline_probability_changes = [
+                    {
+                        "Model": name,
+                        "Baseline": f"{baseline_probabilities[name]:.6f}",
+                        "Current": f"{value:.6f}",
+                        "Change": f"{value - baseline_probabilities[name]:+.6f}",
+                    }
+                    for name, value in model_probabilities.items()
+                ]
+                st.markdown("**Probabilities: diagnostic baseline vs current**")
+                st.dataframe(
+                    pd.DataFrame(baseline_probability_changes),
+                    hide_index=True,
+                    use_container_width=True,
+                )
+                st.markdown(
+                    f"**Features changed since the previous scenario: {len(feature_changes)}**"
+                )
+                if previous_is_valid:
+                    if feature_changes:
+                        st.dataframe(
+                            pd.DataFrame(feature_changes),
+                            hide_index=True,
+                            use_container_width=True,
+                        )
+                    else:
+                        st.caption("No model-input features changed.")
+                    st.markdown("**Probabilities: previous scenario vs current**")
                     st.dataframe(
-                        pd.DataFrame(feature_changes),
+                        pd.DataFrame(probability_changes),
                         hide_index=True,
                         use_container_width=True,
                     )
                 else:
-                    st.caption("No model-input features changed.")
-                st.dataframe(
-                    pd.DataFrame(probability_changes),
-                    hide_index=True,
-                    use_container_width=True,
-                )
+                    st.caption("There is no previous scored scenario in this session yet.")
             st.session_state[snapshot_key] = current_snapshot
 
             with st.expander("Saved global SHAP context"):
