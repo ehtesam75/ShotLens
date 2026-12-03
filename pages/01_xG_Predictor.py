@@ -50,6 +50,18 @@ FEATURE_SOURCES = {
     for feature in group_features
 }
 
+PREDICTION_MODELS = (
+    ("Decision Tree", "Decision Tree", "p_goal_decision_tree", "decision_tree_class"),
+    ("KNN", "KNN", "p_goal_knn", "knn_class"),
+    ("SVM", "SVM", "p_goal_svm", "svm_class"),
+    (
+        "Random Forest",
+        "Random Forest · Primary",
+        "p_goal_random_forest",
+        "random_forest_class",
+    ),
+)
+
 
 def _feature_status(baseline, current):
     if current is None:
@@ -59,18 +71,203 @@ def _feature_status(baseline, current):
     return "Changed since baseline" if baseline != current else "Unchanged"
 
 
+def _prediction_cards_html(probabilities=None, thresholds=None):
+    cards = []
+    thresholds = thresholds or {}
+    for name, _, probability_field, class_field in PREDICTION_MODELS:
+        value = None if probabilities is None else probabilities.get(probability_field)
+        threshold = thresholds.get(name)
+        classification = (
+            "Awaiting shot"
+            if probabilities is None
+            else "Goal" if probabilities.get(class_field) else "No Goal"
+        )
+        probability_text = "—" if value is None else f"{float(value):.2%}"
+        threshold_text = "—" if threshold is None else f"{float(threshold):.2%}"
+        primary = " xg-prediction-card--primary" if name == "Random Forest" else ""
+        badge = (
+            '<span class="xg-primary-badge">Primary xG</span>'
+            if name == "Random Forest"
+            else ""
+        )
+        cards.append(
+            f'<div class="xg-prediction-card{primary}">'
+            f'<div class="xg-prediction-card__heading">{name}{badge}</div>'
+            '<div class="xg-prediction-card__label">Scoring probability · xG</div>'
+            f'<div class="xg-prediction-card__value">{probability_text}</div>'
+            '<div class="xg-prediction-card__meta">'
+            f'<span>Classification threshold</span><strong>{threshold_text}</strong>'
+            "</div><div class=\"xg-prediction-card__meta\">"
+            f"<span>Classification</span><strong>{classification}</strong>"
+            "</div></div>"
+        )
+    return f'<div class="xg-prediction-grid">{"".join(cards)}</div>'
+
+
+st.markdown(
+    """
+    <style>
+    [data-testid="stMainBlockContainer"] {
+      width: 100%;
+      max-width: none !important;
+      padding: 1.1rem clamp(1rem, 2.2vw, 2.6rem) 2.3rem;
+    }
+    .xg-prediction-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .85rem;
+      margin: .55rem 0 1.5rem;
+    }
+    .xg-prediction-card {
+      min-width: 0;
+      padding: 1rem 1.1rem;
+      border: 1px solid #2b4038;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #15211e, #111a18);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .16);
+    }
+    .xg-prediction-card--primary {
+      border-color: #3ccf89;
+      background: linear-gradient(145deg, #153a2b, #14221c);
+      box-shadow: 0 0 0 1px rgba(60, 207, 137, .18), 0 10px 28px rgba(0, 0, 0, .2);
+    }
+    .xg-prediction-card__heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .45rem;
+      min-height: 1.55rem;
+      color: #e8f4ed;
+      font-size: 1rem;
+      font-weight: 750;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+    .xg-prediction-card--primary .xg-prediction-card__heading { color: #8ef0b8; }
+    .xg-primary-badge {
+      padding: .18rem .45rem;
+      border: 1px solid #3ccf89;
+      border-radius: 999px;
+      color: #9af4bc;
+      font-size: .64rem;
+      font-weight: 750;
+      letter-spacing: .04em;
+      line-height: 1.2;
+      text-transform: uppercase;
+    }
+    .xg-prediction-card__label {
+      margin-top: .55rem;
+      color: #a9beb3;
+      font-size: .78rem;
+      line-height: 1.3;
+    }
+    .xg-prediction-card__value {
+      margin: .15rem 0 .65rem;
+      color: #f0fff6;
+      font-size: clamp(1.55rem, 2.3vw, 2.15rem);
+      font-weight: 800;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    .xg-prediction-card--primary .xg-prediction-card__value { color: #7ce9a8; }
+    .xg-prediction-card__meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .2rem .7rem;
+      padding-top: .4rem;
+      color: #afc1b8;
+      font-size: .78rem;
+      line-height: 1.35;
+    }
+    .xg-prediction-card__meta strong { color: #e7f2ec; }
+    .xg-pitch-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .45rem;
+      margin: .35rem 0 .25rem;
+    }
+    .xg-pitch-summary span {
+      padding: .35rem .65rem;
+      border: 1px solid #29483b;
+      border-radius: 999px;
+      background: #14251e;
+      color: #d7e8de;
+      font-size: .82rem;
+    }
+    .xg-geometry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .55rem;
+      margin: .6rem 0 .85rem;
+    }
+    .xg-geometry-item {
+      min-width: 0;
+      padding: .65rem .7rem;
+      border: 1px solid #2b4038;
+      border-radius: 10px;
+      background: #14201d;
+    }
+    .xg-geometry-item span {
+      display: block;
+      color: #a9beb3;
+      font-size: .75rem;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+    .xg-geometry-item strong {
+      display: block;
+      margin-top: .25rem;
+      color: #e8f2ee;
+      font-size: clamp(.95rem, 1.35vw, 1.15rem);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    div[data-testid="stMetricLabel"] { white-space: normal; overflow: visible; }
+    div[data-testid="stMetricValue"] { overflow: visible; }
+    div[data-testid="stMetricValue"] > div { white-space: normal; overflow-wrap: anywhere; }
+    div[data-testid="stCheckbox"] label { align-items: flex-start; }
+    div[data-testid="stCheckbox"] label p { line-height: 1.35; }
+    @media (max-width: 1050px) {
+      .xg-prediction-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 620px) {
+      [data-testid="stMainBlockContainer"] { padding: .8rem .75rem 1.5rem; }
+      .xg-prediction-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+      .xg-prediction-card { padding: .85rem 1rem; }
+      .xg-prediction-card__heading { min-height: 0; }
+      .xg-geometry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
 st.title("⚽ Interactive xG Shot Simulator")
 st.caption(
     "Place the shot and freeze-frame players on a StatsBomb 120 × 80 pitch, "
     "then score the shot with the saved Phase 5 models."
 )
+st.markdown("### Latest predictions")
+st.caption(
+    "Probabilities are continuous xG estimates; classification thresholds are shown "
+    "separately. Random Forest is the primary xG model."
+)
+prediction_placeholder = st.empty()
+prediction_placeholder.markdown(
+    _prediction_cards_html(),
+    unsafe_allow_html=True,
+)
 
 bundle, missing_bundle = load_artifacts()
-left, right = st.columns([1.12, 1], gap="large")
+left, right = st.columns([1.42, 1], gap="large")
 
 with left:
-    st.subheader("Shot and freeze frame")
-    st.caption("Attacking toward the right-hand goal · coordinates and distances in StatsBomb pitch yards")
+    st.subheader("Interactive pitch")
+    st.caption(
+        "Attacking toward the right-hand goal · StatsBomb coordinates (120 × 80 yards)"
+    )
     current_pitch = st.session_state.get(
         "goalmetrics_pitch_state", {"players": [], "selectedId": None}
     )
@@ -81,23 +278,40 @@ with left:
         st.stop()
     st.session_state["goalmetrics_pitch_state"] = pitch_state
     players = pitch_state["players"]
-    frame_players = [
-        player for player in players if player["role"] != "shooter"
-    ]
+    frame_players = [player for player in players if player["role"] != "shooter"]
     shooter = next(
         (player for player in players if player["role"] == "shooter"), None
     )
 
     frame_complete = st.checkbox(
-        "Use current pitch placements as the complete freeze frame for prediction",
+        "Use placed players as the full freeze frame",
         value=st.session_state.get("use_placed_frame_features", True),
         key="use_placed_frame_features",
         help=(
-            "When checked, the model uses the calculated features from the players "
-            "currently on the pitch. Add all relevant players for the scenario. "
-            "Uncheck this to send freeze-frame features as unknown."
+            "When enabled, position-derived features use the players currently on "
+            "the pitch. Add all relevant players; unplaced players are not included. "
+            "Disable this to send freeze-frame features as unknown."
         ),
     )
+    role_counts = {
+        role: sum(player["role"] == role for player in players)
+        for role in ("shooter", "defender", "teammate", "goalkeeper")
+    }
+    st.markdown(
+        "<div class='xg-pitch-summary'>"
+        f"<span>Shooter {role_counts['shooter']}/1</span>"
+        f"<span>Defenders {role_counts['defender']}/10</span>"
+        f"<span>Teammates {role_counts['teammate']}/10</span>"
+        f"<span>Goalkeeper {role_counts['goalkeeper']}/1</span>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    if players:
+        coordinate_text = " · ".join(
+            f"{player['role'].title()} ({player['x']:.2f}, {player['y']:.2f})"
+            for player in players
+        )
+        st.caption(f"Placed coordinates (x, y): {coordinate_text}")
     if shooter is None:
         st.info("Choose Shooter, then click the pitch to place the shot.")
     if frame_players and not frame_complete:
@@ -106,21 +320,18 @@ with left:
             "unknown. Check the option above to score the current player placements."
         )
     elif frame_complete:
-        st.caption(
-            "Predictions use only the markers currently on the pitch; unplaced "
-            "players are not included in this scenario."
-        )
+        st.caption("Only the players currently placed on the pitch are included.")
 
 with right:
     st.subheader("Shot information")
-
-    body_part = st.selectbox(
+    detail_columns = st.columns(2)
+    body_part = detail_columns[0].selectbox(
         "Body part",
         [None, "Feet", "Head", "Other"],
         format_func=lambda value: "Unknown / not provided" if value is None else value,
         key="shot_body_part",
     )
-    technique = st.selectbox(
+    technique = detail_columns[1].selectbox(
         "Shot technique",
         [
             None,
@@ -135,14 +346,15 @@ with right:
         format_func=lambda value: "Unknown / not provided" if value is None else value,
         key="shot_technique",
     )
-    shot_type = st.selectbox(
+    type_columns = st.columns(2)
+    shot_type = type_columns[0].selectbox(
         "Shot type",
         [None, "Open Play", "Free Kick", "Corner", "Kick Off"],
         format_func=lambda value: "Unknown / not provided" if value is None else value,
         key="shot_type",
         help="Penalty shots are outside the non-penalty Phase 5 training population.",
     )
-    play_pattern = st.selectbox(
+    play_pattern = type_columns[1].selectbox(
         "Play pattern",
         [
             None,
@@ -162,10 +374,17 @@ with right:
 
     if shooter is not None:
         geometry = compute_geometry_features(shooter["x"], shooter["y"])
-        geo_cols = st.columns(3)
-        geo_cols[0].metric("Distance", f"{geometry['distance']:.2f} yd")
-        geo_cols[1].metric("Goal-line distance", f"{geometry['dx']:.2f} yd")
-        geo_cols[2].metric("Lateral distance", f"{geometry['dy_abs']:.2f} yd")
+        st.markdown(
+            "<div class='xg-geometry-grid'>"
+            "<div class='xg-geometry-item'><span>Distance to goal</span>"
+            f"<strong>{geometry['distance']:.2f} yd</strong></div>"
+            "<div class='xg-geometry-item'><span>Goal-line distance</span>"
+            f"<strong>{geometry['dx']:.2f} yd</strong></div>"
+            "<div class='xg-geometry-item'><span>Lateral distance</span>"
+            f"<strong>{geometry['dy_abs']:.2f} yd</strong></div>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
         angle_mode = st.radio(
             "Shooting angle",
             ["Automatic", "Manual override"],
@@ -185,13 +404,17 @@ with right:
                 help="The model uses radians, matching the original feature definition.",
             )
         else:
-            st.metric("Automatic shooting angle", f"{geometry['angle']:.4f} rad")
+            st.markdown(
+                "<div class='xg-geometry-item'><span>Automatic shooting angle</span>"
+                f"<strong>{geometry['angle']:.4f} rad</strong></div>",
+                unsafe_allow_html=True,
+            )
     else:
         angle_override = None
         angle_mode = "Automatic"
         st.caption("Place a shooter to calculate distance and shooting angle.")
 
-    with st.expander("Additional shot and possession context"):
+    with st.expander("Shot context", expanded=False):
         flag_columns = st.columns(2)
         with flag_columns[0]:
             under_pressure = _tri_state("Under pressure", "under_pressure")
@@ -201,20 +424,8 @@ with right:
         with flag_columns[1]:
             redirect = _tri_state("Redirect", "redirect")
             is_rebound = _tri_state("Rebound", "is_rebound")
-            prev_carry = _tri_state("Previous action was a carry", "prev_carry")
 
-        duration_known = st.checkbox(
-            "Possession duration is known", key="duration_known", value=False
-        )
-        duration_value = st.number_input(
-            "Possession duration (seconds)",
-            min_value=0.0,
-            value=0.0,
-            step=0.1,
-            disabled=not duration_known,
-            key="poss_duration_s",
-        )
-
+    with st.expander("Preceding pass", expanded=False):
         kp_present = _tri_state("Preceding key pass present", "kp_present")
         pass_disabled = kp_present is not True
         pass_columns = st.columns(2)
@@ -258,6 +469,22 @@ with right:
             disabled=not (kp_present is True and pass_length_known),
             key="kp_length",
         )
+
+    with st.expander("Possession context", expanded=False):
+        prev_carry = _tri_state("Previous action was a carry", "prev_carry")
+        duration_known = st.checkbox(
+            "Possession duration is known", key="duration_known", value=False
+        )
+        duration_value = st.number_input(
+            "Possession duration (seconds)",
+            min_value=0.0,
+            value=0.0,
+            step=0.1,
+            disabled=not duration_known,
+            key="poss_duration_s",
+        )
+
+    st.caption("Unknown inputs remain missing for the saved training-fitted imputers; they are not treated as zeros.")
 
     manual = {
         "body_part": body_part,
@@ -315,43 +542,17 @@ with right:
             probabilities = add_classifications(
                 probabilities, bundle["summary"]["validation_selected_thresholds"]
             )
-            st.subheader("Predicted scoring probabilities")
-            st.caption(
-                "Random Forest is the primary xG model. Classification labels use "
-                "the existing validation-selected thresholds; probabilities are unchanged."
-            )
-            result_columns = st.columns(4)
-            model_fields = [
-                ("Decision Tree", "p_goal_decision_tree", "decision_tree_class"),
-                ("KNN", "p_goal_knn", "knn_class"),
-                ("SVM", "p_goal_svm", "svm_class"),
-                (
-                    "Random Forest · Primary",
-                    "p_goal_random_forest",
-                    "random_forest_class",
-                ),
-            ]
             thresholds = bundle["summary"]["validation_selected_thresholds"]
-            for column, (name, probability_field, class_field) in zip(
-                result_columns, model_fields
-            ):
-                with column:
-                    probability = float(probabilities[probability_field].iloc[0])
-                    threshold_name = name.replace(" · Primary", "")
-                    column.metric(name, f"{probability:.6f}")
-                    column.caption(
-                        f"Threshold {thresholds[threshold_name]:.3f} · "
-                        f"{'Goal' if probabilities[class_field].iloc[0] else 'No goal'}"
-                    )
-
-            st.success(
-                "Primary Random Forest xG: "
-                f"{float(probabilities['p_goal_random_forest'].iloc[0]):.6f}"
+            prediction_placeholder.markdown(
+                _prediction_cards_html(
+                    probabilities.iloc[0].to_dict(),
+                    thresholds,
+                ),
+                unsafe_allow_html=True,
             )
-
             model_probabilities = {
-                name: float(probabilities[field].iloc[0])
-                for name, field, _ in model_fields
+                snapshot_name: float(probabilities[field].iloc[0])
+                for _, snapshot_name, field, _ in PREDICTION_MODELS
             }
             current_snapshot = {
                 "features": feature_vector,

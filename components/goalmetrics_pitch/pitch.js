@@ -74,6 +74,25 @@
       `D ${count("defender")}/10 · A ${count("teammate")}/10 · GK ${count("goalkeeper")}/1`;
   }
 
+  function updateMarkerScale() {
+    const pixelsPerPitchUnit = svg.getBoundingClientRect().width / 120;
+    if (!pixelsPerPitchUnit) return;
+    const radius = Math.max(1.45, Math.min(3.2, 8 / pixelsPerPitchUnit));
+    const labelSize = Math.max(1.5, Math.min(4, 12 / pixelsPerPitchUnit));
+    playersLayer.querySelectorAll("[data-player-id]").forEach((group) => {
+      const player = state.players.find(
+        (item) => item.id === group.getAttribute("data-player-id"),
+      );
+      if (!player) return;
+      const circle = group.querySelector("circle");
+      const label = group.querySelector(".number");
+      if (circle) {
+        circle.setAttribute("r", player.role === "shooter" ? radius * 1.12 : radius);
+      }
+      if (label) label.style.fontSize = `${labelSize}px`;
+    });
+  }
+
   function drawPlayers() {
     playersLayer.replaceChildren();
     state.players.forEach((player, index) => {
@@ -96,6 +115,7 @@
       group.append(circle, number);
       playersLayer.append(group);
     });
+    updateMarkerScale();
     updateToolbar();
     setFrameHeight();
   }
@@ -232,9 +252,15 @@
 
   const shell = document.querySelector(".shell");
   if ("ResizeObserver" in window) {
-    new ResizeObserver(setFrameHeight).observe(shell);
+    new ResizeObserver(() => {
+      updateMarkerScale();
+      setFrameHeight();
+    }).observe(shell);
   }
-  window.addEventListener("resize", setFrameHeight);
+  window.addEventListener("resize", () => {
+    updateMarkerScale();
+    setFrameHeight();
+  });
 
   window.parent.postMessage({
     isStreamlitMessage: true,

@@ -28,6 +28,7 @@ StatsBomb xG is an external benchmark, not a fifth algorithm. All displayed proj
 8. Threshold Explorer
 9. Dataset Explorer
 10. Research & Methodology
+11. Feature Guide
 
 ## Folder structure
 
@@ -177,3 +178,5 @@ Run the focused geometry, schema, unknown-value and saved-prediction parity test
 For manual UI testing, run `streamlit run app.py`, open **xG Predictor**, place a shooter and player markers, try dragging/removal/reset, and confirm the feature input and four probabilities update. The debug expander shows the exact 60 inputs sent to the models, and the scenario comparison shows feature and probability changes from the previous input. Add every player you want represented; unplaced players are not included. Compare predictions from a fully entered test shot with the automated Phase 5 parity test; manually assembled scenarios are not expected to match a historical shot unless all 60 inputs match.
 
 The **Feature diagnostics** expander compares baseline/current values, source and status for all 60 inputs, reports available versus imputed fields, and shows baseline/current plus previous/current probabilities for all four models. The first scored scenario becomes the diagnostic baseline; use the baseline button to replace it. The controlled one-feature sensitivity and UI-mapping results are in `reports/feature_sensitivity_audit.csv`. The sensitivity probes use training-observed alternatives where available; `ff_available` is constant in the training split, so its alternate value is explicitly marked out of support.
+
+The **Feature Guide** sidebar page provides a searchable, category-filtered explanation of each canonical model input, its source, units or encoding, missing-value meaning, and the reason `one_on_one` and `open_goal` are excluded.
