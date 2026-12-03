@@ -72,14 +72,11 @@ def _feature_status(baseline, current):
     return "Changed since baseline" if baseline != current else "Unchanged"
 
 
-def _section_heading(label, explanation, level=3):
+def _section_heading(label, level=3):
     safe_label = html.escape(label)
-    safe_explanation = html.escape(explanation, quote=True)
     return (
         f'<h{level} class="xg-section-heading xg-section-heading--{level}">'
         f"<span>{safe_label}</span>"
-        f'<span class="xg-info-icon" role="img" tabindex="0" '
-        f'title="{safe_explanation}" aria-label="{safe_explanation}">ⓘ</span>'
         f"</h{level}>"
     )
 
@@ -218,20 +215,6 @@ st.markdown(
       white-space: nowrap;
     }
     .xg-prediction-card--primary .xg-prediction-card__value { color: #7ce9a8; }
-    .xg-pitch-summary {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .65rem;
-      margin: .35rem 0 .25rem;
-    }
-    .xg-pitch-summary span {
-      padding: .35rem .65rem;
-      border: 1px solid #29483b;
-      border-radius: 999px;
-      background: #14251e;
-      color: #d7e8de;
-      font-size: .82rem;
-    }
     .xg-geometry-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -273,27 +256,6 @@ st.markdown(
     .xg-section-heading--4 {
       margin: .45rem 0 .35rem;
       font-size: .98rem;
-    }
-    .xg-info-icon {
-      display: inline-grid;
-      place-items: center;
-      width: 1rem;
-      height: 1rem;
-      flex: 0 0 1rem;
-      border: 1px solid #6c8c7a;
-      border-radius: 50%;
-      color: #a9c5b4;
-      font-size: .68rem;
-      font-weight: 700;
-      line-height: 1;
-      cursor: help;
-      opacity: .8;
-      margin-left: .1rem;
-    }
-    .xg-info-icon:hover, .xg-info-icon:focus-visible {
-      border-color: #9ce8b7;
-      color: #b4f4c8;
-      opacity: 1;
     }
     .xg-feature-name {
       position: relative;
@@ -415,10 +377,6 @@ st.caption(
     "Place the shot and freeze-frame players on a StatsBomb 120 × 80 pitch, "
     "then score the shot with the saved Phase 5 models."
 )
-st.markdown("### Latest predictions")
-st.caption(
-    "Probabilities are continuous xG estimates. Random Forest is the primary xG model."
-)
 prediction_placeholder = st.empty()
 prediction_placeholder.markdown(
     _prediction_cards_html(),
@@ -432,7 +390,6 @@ with left:
     st.markdown(
         _section_heading(
             "Interactive pitch",
-            "Place the shooter and supporting players. Drag markers to reposition them; coordinates use the StatsBomb 120 × 80 pitch.",
         ),
         unsafe_allow_html=True,
     )
@@ -452,7 +409,6 @@ with left:
     st.markdown(
         _section_heading(
             "Goalkeeper Context",
-            "Use the Goalkeeper tool to place the green G marker. Its position determines the goalkeeper distance, alignment, triangle and goal-visibility features.",
             level=4,
         ),
         unsafe_allow_html=True,
@@ -472,40 +428,23 @@ with left:
             "Disable this to send freeze-frame features as unknown."
         ),
     )
-    role_counts = {
-        role: sum(player["role"] == role for player in players)
-        for role in ("shooter", "defender", "teammate", "goalkeeper")
-    }
-    st.markdown(
-        "<div class='xg-pitch-summary'>"
-        f"<span>Shooter {role_counts['shooter']}/1</span>"
-        f"<span>Defenders {role_counts['defender']}/10</span>"
-        f"<span>Teammates {role_counts['teammate']}/10</span>"
-        f"<span>Goalkeeper {role_counts['goalkeeper']}/1</span>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
     if players:
         coordinate_text = " · ".join(
             f"{player['role'].title()} ({player['x']:.2f}, {player['y']:.2f})"
             for player in players
         )
         st.caption(f"Placed coordinates (x, y): {coordinate_text}")
-    if shooter is None:
-        st.info("Choose Shooter, then click the pitch to place the shot.")
     if frame_players and not frame_complete:
         st.warning(
             "Freeze-frame features are excluded from the model and treated as "
             "unknown. Check the option above to score the current player placements."
         )
-    elif frame_complete:
-        st.caption("Only the players currently placed on the pitch are included.")
+    feature_availability_placeholder = st.empty()
 
 with right:
     st.markdown(
         _section_heading(
             "Shot Information",
-            "Enter known shot and possession context. Leave unavailable details unknown rather than guessing values.",
         ),
         unsafe_allow_html=True,
     )
@@ -573,7 +512,6 @@ with right:
         st.markdown(
             _section_heading(
                 "Shooting Angle",
-                "Automatic mode uses the pitch-derived angle in radians. Manual override replaces only that feature value.",
                 level=4,
             ),
             unsafe_allow_html=True,
@@ -718,21 +656,17 @@ with right:
         available = [name for name in FEATURES if feature_vector[name] is not None]
         unavailable = [name for name in FEATURES if feature_vector[name] is None]
 
-        st.markdown(
-            _section_heading(
-                "Feature Availability",
-                "Shows how many of the 60 model inputs are known. Unknown values remain missing and are handled by the saved preprocessing pipeline.",
-            ),
-            unsafe_allow_html=True,
-        )
-        st.metric("Known model inputs", f"{len(available)} / {len(FEATURES)}")
-        if unavailable:
-            st.warning(
-                "Unknown fields are passed as missing values to the saved "
-                "training-fitted imputers; they are not replaced with guessed zeros."
+        with feature_availability_placeholder.container():
+            st.markdown(
+                _section_heading(
+                    "Feature Availability",
+                ),
+                unsafe_allow_html=True,
             )
-            with st.expander(f"Unknown features ({len(unavailable)})"):
-                st.markdown(_feature_list_html(unavailable), unsafe_allow_html=True)
+            st.metric("Known model inputs", f"{len(available)} / {len(FEATURES)}")
+            if unavailable:
+                with st.expander(f"Unknown features ({len(unavailable)})"):
+                    st.markdown(_feature_list_html(unavailable), unsafe_allow_html=True)
 
         if missing_bundle:
             st.error("Saved Phase 5 model files are missing:")
@@ -829,7 +763,6 @@ with right:
             st.markdown(
                 _section_heading(
                     "Feature Diagnostics",
-                    "Compare the current 60-feature vector with the baseline and previous scenario, including feature values and all four model probabilities.",
                     level=4,
                 ),
                 unsafe_allow_html=True,
