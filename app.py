@@ -4,15 +4,14 @@ from config.project_results import PROJECT_KPIS, TEST_METRICS
 from utils.page_layout import apply_page_layout
 from utils.paths import REPORT_DIR
 
-st.set_page_config(page_title="GoalMetrics | Football xG Analytics", page_icon="⚽", layout="wide")
+st.set_page_config(page_title="Shot Lens | Football xG Analytics", page_icon=None, layout="wide")
 apply_page_layout()
 with open("assets/custom.css", encoding="utf-8") as f:
     st.markdown(f.read(), unsafe_allow_html=True)
 
 st.markdown("""
 <div class="hero">
- <div class="hero-kicker">MACHINE LEARNING · FOOTBALL INTELLIGENCE</div>
- <div class="hero-title">GOALMETRICS</div>
+ <div class="hero-title">Shot Lens</div>
  <div class="hero-copy">Explore expected goals, understand shot quality, compare machine-learning
  models and investigate the football factors behind every prediction.</div>
 </div>
@@ -44,7 +43,7 @@ with right:
                  hide_index=True, use_container_width=True)
 
 st.divider()
-st.subheader("Explore GoalMetrics")
+st.subheader("Explore Shot Lens")
 st.write("Use the pages in the sidebar to open the xG Predictor, Shot Explorer, Player and Team Analytics, Model Laboratory, Explainable AI, Threshold Explorer, Dataset Explorer and Research & Methodology.")
 
 st.info("To activate interactive predictions, copy the saved Phase 5 model bundle into `models/`, the Phase 3 dataset into `data/phase3/`, and the Phase 5/6 outputs into their documented folders. See README.md.")

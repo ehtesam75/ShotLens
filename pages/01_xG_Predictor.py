@@ -378,7 +378,7 @@ st.markdown(
 )
 
 
-st.title("⚽ Interactive xG Shot Simulator")
+st.title("Interactive xG Shot Simulator")
 st.caption(
     "Place the shot and freeze-frame players on a StatsBomb 120 × 80 pitch, "
     "then score the shot with the saved Phase 5 models."
@@ -414,7 +414,7 @@ with left:
     players = pitch_state["players"]
     st.markdown(
         _section_heading(
-            "Goalkeeper Context",
+            "Freeze-frame Context",
             level=4,
         ),
         unsafe_allow_html=True,
