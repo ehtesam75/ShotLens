@@ -49,6 +49,8 @@
       .marker-teammate { fill: #59a9ff; }
       .marker-goalkeeper { fill: #55d68a; }
       .number { fill: #11221a; font: bold 1.5px sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+      .direction-label { fill: #e5f4e9; font: 2.15px sans-serif; font-weight: 700; letter-spacing: .12px; text-anchor: middle; }
+      .direction-line { stroke: #f1d77a; stroke-width: .7; stroke-linecap: round; }
       .hint { color: #a9c1b4; font-size: 11px; }
       .counter { margin-left: auto; color: #b9d1c4; font: 11px/1.4 ui-monospace, monospace; }
       .status { min-height: 15px; color: #f7d583; font-size: 11px; }
@@ -67,7 +69,7 @@
         <span class="counter" id="counter"></span>
       </div>
       <div class="pitch-wrap">
-        <svg id="pitch" viewBox="0 0 120 80" role="img" aria-label="Interactive football pitch, attacking toward the right goal">
+        <svg id="pitch" viewBox="0 0 120 80" role="img" aria-label="Interactive football pitch; direction of attack is from defending on the left to attacking on the right">
           <rect class="field" x="0" y="0" width="120" height="80" />
           <g class="lines" pointer-events="none">
             <rect x=".5" y=".5" width="119" height="79" />
@@ -84,6 +86,12 @@
             <path d="M 101.5 31.2 A 9.15 9.15 0 0 0 101.5 48.8" />
             <path class="goal" d="M 120 36 L 119.5 36 L 119.5 44 L 120 44" />
             <path class="goal" d="M 120 36 L 119.5 36 M 120 44 L 119.5 44" />
+          </g>
+          <g aria-hidden="true" pointer-events="none">
+            <text class="direction-label" x="17" y="5.8">DEFENDING</text>
+            <line class="direction-line" x1="28" y1="5" x2="88" y2="5" />
+            <path class="direction-line" d="M 84 2.8 L 88 5 L 84 7.2" fill="none" />
+            <text class="direction-label" x="103" y="5.8">ATTACKING</text>
           </g>
           <g id="players"></g>
         </svg>

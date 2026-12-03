@@ -400,7 +400,8 @@ with left:
         unsafe_allow_html=True,
     )
     st.caption(
-        "Attacking toward the right-hand goal · StatsBomb coordinates (120 × 80 yards)"
+        "Defending → attacking, left to right · Right-hand goal · "
+        "StatsBomb coordinates (120 × 80 yards)"
     )
     current_pitch = st.session_state.get(
         "goalmetrics_pitch_state", {"players": [], "selectedId": None}
