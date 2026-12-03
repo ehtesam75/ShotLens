@@ -1,0 +1,245 @@
+(() => {
+  const svg = document.getElementById("pitch");
+  const playersLayer = document.getElementById("players");
+  const counter = document.getElementById("counter");
+  const status = document.getElementById("status");
+  const removeButton = document.getElementById("remove");
+  const toolbarButtons = Array.from(document.querySelectorAll("[data-mode]"));
+  const roleNames = {
+    shooter: "Shooter",
+    defender: "Defender",
+    teammate: "Teammate",
+    goalkeeper: "Goalkeeper",
+  };
+  const limits = { shooter: 1, defender: 10, teammate: 10, goalkeeper: 1 };
+  let state = { players: [], selectedId: null };
+  let mode = "select";
+  let draggingId = null;
+  let pointerStart = null;
+  let pointerMoved = false;
+  let lastArgsState = "";
+  let heightFrame = 0;
+
+  function cloneState(value) {
+    return {
+      players: Array.isArray(value?.players)
+        ? value.players.map((player) => ({ ...player }))
+        : [],
+      selectedId: value?.selectedId ?? null,
+    };
+  }
+
+  function sendState() {
+    window.parent.postMessage({
+      isStreamlitMessage: true,
+      type: "streamlit:setComponentValue",
+      dataType: "json",
+      value: cloneState(state),
+    }, "*");
+  }
+
+  function setFrameHeight() {
+    cancelAnimationFrame(heightFrame);
+    heightFrame = requestAnimationFrame(() => {
+      const shell = document.querySelector(".shell");
+      const height = shell.getBoundingClientRect().height + 20;
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setFrameHeight",
+        height: Math.ceil(height),
+      }, "*");
+    });
+  }
+
+  function coordinates(event) {
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return { x: 0, y: 0 };
+    const local = point.matrixTransform(matrix.inverse());
+    return {
+      x: Math.max(0, Math.min(120, local.x)),
+      y: Math.max(0, Math.min(80, local.y)),
+    };
+  }
+
+  function updateToolbar() {
+    toolbarButtons.forEach((button) => {
+      button.classList.toggle("active", button.dataset.mode === mode);
+    });
+    removeButton.disabled = !state.selectedId;
+    const count = (role) => state.players.filter((player) => player.role === role).length;
+    counter.textContent =
+      `D ${count("defender")}/10 · A ${count("teammate")}/10 · GK ${count("goalkeeper")}/1`;
+  }
+
+  function drawPlayers() {
+    playersLayer.replaceChildren();
+    state.players.forEach((player, index) => {
+      const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      group.setAttribute("data-player-id", player.id);
+      group.setAttribute("aria-label", `${roleNames[player.role]} ${index + 1}`);
+      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("cx", player.x);
+      circle.setAttribute("cy", player.y);
+      circle.setAttribute("r", player.role === "shooter" ? "1.65" : "1.45");
+      circle.setAttribute(
+        "class",
+        `marker marker-${player.role}${player.id === state.selectedId ? " selected" : ""}`,
+      );
+      const number = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      number.setAttribute("x", player.x);
+      number.setAttribute("y", player.y);
+      number.setAttribute("class", "number");
+      number.textContent = player.role === "shooter" ? "S" : String(index + 1);
+      group.append(circle, number);
+      playersLayer.append(group);
+    });
+    updateToolbar();
+    setFrameHeight();
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    status.textContent = "";
+    updateToolbar();
+  }
+
+  function addPlayer(role, point) {
+    if (role === "shooter") {
+      const existing = state.players.find((player) => player.role === "shooter");
+      if (existing) {
+        existing.x = point.x;
+        existing.y = point.y;
+        state.selectedId = existing.id;
+      } else {
+        const player = { id: crypto.randomUUID(), role, ...point };
+        state.players.push(player);
+        state.selectedId = player.id;
+      }
+    } else {
+      const count = state.players.filter((player) => player.role === role).length;
+      if (count >= limits[role]) {
+        status.textContent = `Maximum ${limits[role]} ${roleNames[role].toLowerCase()}${limits[role] === 1 ? "" : "s"}.`;
+        return;
+      }
+      const player = { id: crypto.randomUUID(), role, ...point };
+      state.players.push(player);
+      state.selectedId = player.id;
+    }
+    drawPlayers();
+    sendState();
+  }
+
+  function removeSelected() {
+    if (!state.selectedId) return;
+    state.players = state.players.filter((player) => player.id !== state.selectedId);
+    state.selectedId = null;
+    drawPlayers();
+    sendState();
+  }
+
+  toolbarButtons.forEach((button) => {
+    button.addEventListener("click", () => setMode(button.dataset.mode));
+  });
+  removeButton.addEventListener("click", removeSelected);
+  document.getElementById("reset").addEventListener("click", () => {
+    state = { players: [], selectedId: null };
+    setMode("select");
+    status.textContent = "";
+    drawPlayers();
+    sendState();
+  });
+
+  svg.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    svg.setPointerCapture(event.pointerId);
+    const marker = event.target.closest("[data-player-id]");
+    if (marker) {
+      draggingId = marker.getAttribute("data-player-id");
+      state.selectedId = draggingId;
+      pointerStart = coordinates(event);
+      pointerMoved = false;
+      drawPlayers();
+      return;
+    }
+    pointerStart = coordinates(event);
+    pointerMoved = false;
+  });
+
+  svg.addEventListener("pointermove", (event) => {
+    if (!pointerStart) return;
+    const point = coordinates(event);
+    if (draggingId) {
+      const player = state.players.find((item) => item.id === draggingId);
+      if (!player) return;
+      if (Math.hypot(point.x - pointerStart.x, point.y - pointerStart.y) > 0.1) {
+        pointerMoved = true;
+      }
+      player.x = point.x;
+      player.y = point.y;
+      drawPlayers();
+    }
+  });
+
+  svg.addEventListener("pointerup", (event) => {
+    if (!pointerStart) return;
+    const point = coordinates(event);
+    if (draggingId) {
+      if (pointerMoved) drawPlayers();
+      sendState();
+    } else if (mode !== "select") {
+      addPlayer(mode, point);
+    } else if (!state.players.some((player) => player.role === "shooter")) {
+      addPlayer("shooter", point);
+    } else {
+      state.selectedId = null;
+      drawPlayers();
+      sendState();
+    }
+    draggingId = null;
+    pointerStart = null;
+    pointerMoved = false;
+  });
+
+  svg.addEventListener("pointercancel", () => {
+    draggingId = null;
+    pointerStart = null;
+    pointerMoved = false;
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      removeSelected();
+    }
+  });
+
+  window.addEventListener("message", (event) => {
+    const message = event.data;
+    if (!message || message.isStreamlitMessage !== true) return;
+    if (message.type === "streamlit:render") {
+      const nextState = cloneState(message.args?.state);
+      const serialized = JSON.stringify(nextState);
+      if (serialized !== lastArgsState) {
+        state = nextState;
+        lastArgsState = serialized;
+        drawPlayers();
+      }
+    }
+  });
+
+  const shell = document.querySelector(".shell");
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(setFrameHeight).observe(shell);
+  }
+  window.addEventListener("resize", setFrameHeight);
+
+  window.parent.postMessage({
+    isStreamlitMessage: true,
+    type: "streamlit:componentReady",
+    apiVersion: 1,
+  }, "*");
+  drawPlayers();
+})();

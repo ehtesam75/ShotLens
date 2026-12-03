@@ -139,11 +139,13 @@ Open the local URL printed by Streamlit, normally `http://localhost:8501`.
 
 ## 5. Prediction integrity
 
-The Phase 5 models require the full 60-feature engineered vector. The application supports:
-- Manual entry of the 60 numeric feature values.
-- Batch CSV upload containing all 60 feature columns.
+The Phase 5 models require the full 60-feature engineered vector. The Predictor builds that vector from the pitch positions and shot-context controls; batch CSV prediction is not part of this interactive page.
 
-It does not pretend that only shot distance and angle are sufficient to reproduce the full contextual model. Freeze-frame, goalkeeper, defensive and preceding-action features must be supplied or engineered from the event data. Blank values are processed by the saved training-fitted imputation objects; predictions with many unknown features should be treated cautiously.
+The xG Predictor now includes an interactive StatsBomb 120 × 80 SVG pitch. Place the shooter, up to 10 defenders, up to 10 teammates and one goalkeeper; drag, select, remove or reset markers. The adjacent panel accepts shot, pass and possession context, displays automatic geometry and freeze-frame calculations, and shows all four saved model probabilities.
+
+Pitch geometry and freeze-frame calculations follow the Open-xG feature definitions in [`features.py`](https://github.com/NoahKasdorf/open-xg/blob/main/src/data/features.py) and [`Data.md`](https://github.com/NoahKasdorf/open-xg/blob/main/docs/Data.md), reimplemented locally. This preserves the shooting direction and goal posts, the inclusive shooting triangle, 2/5-yard defender radii, goal-side comparison, and sampled goal-visibility radii. Unknown manual inputs stay missing. When the entered freeze frame is marked partial, its position-derived features are withheld from inference rather than treated as complete counts.
+
+The app does not infer unavailable preceding-pass or shot context. Blank values are processed by the saved training-fitted imputation objects; predictions with many unknown features should be treated cautiously. Phase 6 provides global mean-absolute SHAP values only, so the Predictor labels them as global context rather than per-shot explanations.
 
 Inference reuses:
 - Decision Tree and Random Forest: saved tree imputer followed by `predict_proba`.
@@ -163,3 +165,13 @@ The project uses StatsBomb Open Data. Review and follow the current StatsBomb Pu
 ## 8. Implementation status
 
 The starter includes the full navigation and page structure, actual Phase 5/6 result dashboards, threshold explorer, SHAP feature importance, data upload interfaces and saved-artifact inference code. Pages that need source data or trained artifacts become fully interactive after the files above are copied into the project folders.
+
+## 9. Pitch simulator checks
+
+Run the focused geometry, schema, unknown-value and saved-prediction parity tests from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+For manual UI testing, run `streamlit run app.py`, open **xG Predictor**, place a shooter and player markers, try dragging/removal/reset, and confirm the right panel updates. Mark the freeze frame complete only after entering all available players. Compare predictions from a fully entered test shot with the automated Phase 5 parity test; manually assembled scenarios are not expected to match a historical shot unless all 60 inputs match.
