@@ -135,10 +135,10 @@ def _prediction_cards_html(probabilities=None):
     for name, _, probability_field in PREDICTION_MODELS:
         value = None if probabilities is None else probabilities.get(probability_field)
         probability_text = "—" if value is None else f"{float(value):.2%}"
-        primary = " xg-prediction-card--primary" if name == "Random Forest" else ""
+        primary = " xg-prediction-card--primary" if name == "SVM" else ""
         badge = (
-            '<span class="xg-primary-badge">Primary xG</span>'
-            if name == "Random Forest"
+            '<span class="xg-primary-badge">Best-performing</span>'
+            if name == "SVM"
             else ""
         )
         cards.append(
