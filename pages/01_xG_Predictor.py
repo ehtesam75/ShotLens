@@ -10,6 +10,11 @@ from utils.artifacts import load_artifacts
 from utils.data_loader import load_phase6_csv
 from utils.pitch_component import interactive_pitch
 from utils.prediction import predict_all_models
+from utils.prediction_context import (
+    PredictionContext,
+    context_action,
+    summarize_prediction_context,
+)
 from utils.shot_features import (
     build_feature_vector,
     compute_geometry_features,
@@ -74,10 +79,11 @@ def _feature_status(baseline, current):
     return "Changed since baseline" if baseline != current else "Unchanged"
 
 
-def _section_heading(label, level=3):
+def _section_heading(label, level=3, element_id=None):
     safe_label = html.escape(label)
+    safe_id = "" if element_id is None else f' id="{html.escape(element_id, quote=True)}"'
     return (
-        f'<h{level} class="xg-section-heading xg-section-heading--{level}">'
+        f'<h{level}{safe_id} class="xg-section-heading xg-section-heading--{level}">'
         f"<span>{safe_label}</span>"
         f"</h{level}>"
     )
@@ -151,6 +157,94 @@ def _prediction_cards_html(probabilities=None):
     return f'<div class="xg-prediction-grid">{"".join(cards)}</div>'
 
 
+def _prediction_context_card(context: PredictionContext | None = None) -> str:
+    if context is None:
+        return (
+            '<section class="xg-context-card xg-context-card--waiting">'
+            '<div class="xg-context-heading"><strong>Prediction Context &amp; Data Quality</strong>'
+            '<span class="xg-context-status">Awaiting shot position</span></div>'
+            "<p>Place a shooter to assess which of the 60 model inputs are available.</p>"
+            "</section>"
+        )
+
+    status_class = {
+        "Complete Context": "complete",
+        "Partial Context": "partial",
+        "Important Context Missing": "important",
+    }[context.status]
+    known = context.known_count
+    unknown = context.unknown_count
+    percentage = context.completeness_percent
+    parts = [
+        f'<section class="xg-context-card xg-context-card--{status_class}">',
+        '<div class="xg-context-heading"><strong>Prediction Context &amp; Data Quality</strong>',
+        f'<span class="xg-context-status">{html.escape(context.status)}</span></div>',
+        '<div class="xg-context-counts">',
+        f'<span>Known features <strong>{known}/60</strong></span>',
+        f'<span>Unknown / imputed features <strong>{unknown}/60</strong></span>',
+        f'<span>Missing high-importance features <strong>{len(context.high_importance_missing)}</strong></span>',
+        "</div>",
+        '<div class="xg-context-progress" role="progressbar" aria-label="Input completeness" '
+        f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percentage:.1f}">'
+        f'<span style="width:{percentage:.1f}%"></span></div>',
+        f'<p class="xg-context-completeness">Input completeness: <strong>{percentage:.1f}%</strong>. '
+        "This describes feature availability, not prediction confidence or reliability.</p>",
+    ]
+
+    if context.high_importance_missing:
+        first_action, first_target = context_action(context.high_importance_missing[0])
+        parts.append(
+            '<p class="xg-context-warning">Important context is missing: '
+            + ", ".join(
+                f"<strong>{html.escape(name)}</strong>"
+                for name in context.high_importance_missing
+            )
+            + ".</p>"
+        )
+        parts.append('<ul class="xg-context-missing-list">')
+        for feature in context.high_importance_missing:
+            action, target = context_action(feature)
+            explanation = html.escape(FEATURE_EXPLANATIONS.get(feature, "Important model input."))
+            parts.append(
+                "<li>"
+                f'<span><strong>{html.escape(feature)}</strong> — {explanation}</span>'
+                f'<a href="#{html.escape(target, quote=True)}">{html.escape(action)}</a>'
+                "</li>"
+            )
+        parts.append("</ul>")
+        parts.append(
+            f'<a class="xg-context-action" href="#{html.escape(first_target, quote=True)}">'
+            f'Complete missing context · {html.escape(first_action)} →</a>'
+        )
+    elif context.unknown_features:
+        feature = context.unknown_features[0]
+        action, target = context_action(feature)
+        parts.append(
+            '<p class="xg-context-note">Some lower-ranked inputs are unknown; '
+            "the saved preprocessing will handle them.</p>"
+            f'<a class="xg-context-action" href="#{html.escape(target, quote=True)}">'
+            f'Complete missing context · {html.escape(action)} →</a>'
+        )
+    else:
+        parts.append(
+            '<p class="xg-context-note">All 60 model inputs are available for this scenario.</p>'
+        )
+
+    if context.unknown_features:
+        parts.append(
+            f'<details class="xg-context-unknown"><summary>View all unknown features '
+            f"({unknown})</summary>"
+            f"{_feature_list_html(context.unknown_features)}</details>"
+        )
+    parts.append(
+        '<p class="xg-context-footnote">Unknown values remain missing and are imputed by '
+        "the saved training-fitted preprocessing; predictions remain available. "
+        "Importance ranks are global Random Forest mean absolute SHAP values, not "
+        "guaranteed importance for an individual shot.</p></section>"
+    )
+    return "".join(parts)
+
+
 st.markdown(
     """
     <style>
@@ -218,6 +312,81 @@ st.markdown(
       white-space: nowrap;
     }
     .xg-prediction-card--primary .xg-prediction-card__value { color: #7ce9a8; }
+    .xg-context-card {
+      margin: -.55rem 0 1.5rem;
+      padding: .9rem 1rem;
+      border: 1px solid #53614c;
+      border-left: 4px solid #d6aa4d;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #1a241e, #141c19);
+      color: #dce8df;
+      font-size: .82rem;
+    }
+    .xg-context-card--complete { border-color: #3a805a; border-left-color: #43c77d; }
+    .xg-context-card--partial { border-color: #806b3e; border-left-color: #e0b44d; }
+    .xg-context-card--important { border-color: #86534e; border-left-color: #eb6862; }
+    .xg-context-card--waiting { border-color: #3b5146; border-left-color: #70a887; }
+    .xg-context-heading {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .45rem;
+      font-size: .96rem;
+    }
+    .xg-context-status {
+      padding: .18rem .5rem;
+      border-radius: 999px;
+      background: #303a31;
+      color: #e6d39c;
+      font-size: .68rem;
+      font-weight: 750;
+      letter-spacing: .035em;
+      text-transform: uppercase;
+    }
+    .xg-context-card--complete .xg-context-status { background: #1c4931; color: #98efb5; }
+    .xg-context-card--important .xg-context-status { background: #512e2c; color: #ffaaa3; }
+    .xg-context-counts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .45rem 1.25rem;
+      margin-top: .65rem;
+    }
+    .xg-context-counts strong { color: #f2f8f3; margin-left: .2rem; }
+    .xg-context-progress {
+      height: 7px;
+      margin-top: .6rem;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #29352e;
+    }
+    .xg-context-progress span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: #dfb64f;
+    }
+    .xg-context-card--complete .xg-context-progress span { background: #43c77d; }
+    .xg-context-card--important .xg-context-progress span { background: #eb6862; }
+    .xg-context-card p { margin: .55rem 0 0; color: #b7c8bd; line-height: 1.45; }
+    .xg-context-warning { color: #ffb1aa !important; }
+    .xg-context-missing-list { display: grid; gap: .38rem; margin: .5rem 0; padding-left: 1.15rem; }
+    .xg-context-missing-list li { display: grid; gap: .12rem; padding-left: .1rem; line-height: 1.4; }
+    .xg-context-missing-list a, .xg-context-action { color: #a9e3be; font-weight: 650; }
+    .xg-context-action {
+      display: inline-block;
+      margin-top: .55rem;
+      padding: .35rem .6rem;
+      border: 1px solid #456b52;
+      border-radius: 7px;
+      background: #1a3022;
+      text-decoration: none;
+    }
+    .xg-context-unknown { margin-top: .55rem; }
+    .xg-context-unknown summary { color: #c5d6ca; cursor: pointer; }
+    .xg-context-unknown .xg-feature-list { margin-top: .45rem; }
+    .xg-context-footnote { font-size: .73rem; }
+    #interactive-pitch, #freeze-frame-context, #shot-information, #shooting-angle { scroll-margin-top: 1.5rem; }
     .xg-geometry-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -371,6 +540,9 @@ st.markdown(
       .xg-prediction-card { padding: .85rem 1rem; }
       .xg-prediction-card__heading { min-height: 0; }
       .xg-geometry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .xg-context-card { padding: .8rem; }
+      .xg-context-counts { gap: .35rem .8rem; }
+      .xg-context-missing-list li { gap: .18rem; }
     }
     </style>
     """,
@@ -388,6 +560,11 @@ prediction_placeholder.markdown(
     _prediction_cards_html(),
     unsafe_allow_html=True,
 )
+prediction_context_placeholder = st.empty()
+prediction_context_placeholder.markdown(
+    _prediction_context_card(),
+    unsafe_allow_html=True,
+)
 
 bundle, missing_bundle = load_artifacts()
 left, right = st.columns([1.42, 1], gap="large")
@@ -396,6 +573,7 @@ with left:
     st.markdown(
         _section_heading(
             "Interactive pitch",
+            element_id="interactive-pitch",
         ),
         unsafe_allow_html=True,
     )
@@ -417,6 +595,7 @@ with left:
         _section_heading(
             "Freeze-frame Context",
             level=4,
+            element_id="freeze-frame-context",
         ),
         unsafe_allow_html=True,
     )
@@ -446,12 +625,11 @@ with left:
             "Freeze-frame features are excluded from the model and treated as "
             "unknown. Check the option above to score the current player placements."
         )
-    feature_availability_placeholder = st.empty()
-
 with right:
     st.markdown(
         _section_heading(
             "Shot Information",
+            element_id="shot-information",
         ),
         unsafe_allow_html=True,
     )
@@ -520,6 +698,7 @@ with right:
             _section_heading(
                 "Shooting Angle",
                 level=4,
+                element_id="shooting-angle",
             ),
             unsafe_allow_html=True,
         )
@@ -662,18 +841,11 @@ with right:
         values = pd.DataFrame([feature_vector], columns=FEATURES)
         available = [name for name in FEATURES if feature_vector[name] is not None]
         unavailable = [name for name in FEATURES if feature_vector[name] is None]
-
-        with feature_availability_placeholder.container():
-            st.markdown(
-                _section_heading(
-                    "Feature Availability",
-                ),
-                unsafe_allow_html=True,
-            )
-            st.metric("Known model inputs", f"{len(available)} / {len(FEATURES)}")
-            if unavailable:
-                with st.expander(f"Unknown features ({len(unavailable)})"):
-                    st.markdown(_feature_list_html(unavailable), unsafe_allow_html=True)
+        prediction_context = summarize_prediction_context(feature_vector)
+        prediction_context_placeholder.markdown(
+            _prediction_context_card(prediction_context),
+            unsafe_allow_html=True,
+        )
 
         if missing_bundle:
             st.error("Saved Phase 5 model files are missing:")

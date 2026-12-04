@@ -97,6 +97,7 @@ The `models/` folder must contain the corrected **60-feature** Phase 5 bundle. D
 - The Predictor builds features from the pitch and manual shot, pass, and possession controls. It does not infer unavailable context.
 - Pitch calculations follow the original [Open-xG feature definitions](https://github.com/NoahKasdorf/open-xg/blob/c1f19d961b298ae8b0399db8526a0236b918ae8f/src/data/features.py) and [data conventions](https://github.com/NoahKasdorf/open-xg/blob/c1f19d961b298ae8b0399db8526a0236b918ae8f/docs/Data.md), using StatsBomb's 120 × 80 coordinates.
 - Unknown inputs remain missing and are handled by the saved training-fitted preprocessors; they are not guessed as zero. A known zero remains distinct from an unknown value.
+- The Predictor's context card reports known/unknown inputs and highlights missing features using the Phase 6 global Random Forest SHAP ranking. Input completeness describes availability, not confidence; global feature importance is not an individual-shot explanation.
 - The tree models use the saved tree imputer. SVM uses the saved calibrated estimator and preprocessing. KNN uses the saved nearest-neighbor index, training labels, and the Phase 5 distance-weighted inference procedure.
 - The application reuses the saved models and thresholds. It does not retrain or alter model artifacts.
 - SHAP content is the saved global feature-importance analysis; it is not a causal explanation or a per-shot SHAP calculation.

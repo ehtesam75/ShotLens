@@ -8,6 +8,7 @@ from utils.artifacts import load_artifacts
 from utils.pitch_component import validate_pitch_state
 from utils.paths import DATASET_PATH, TEST_PREDICTIONS_PATH
 from utils.prediction import predict_all_models
+from utils.prediction_context import summarize_prediction_context
 from utils.shot_features import build_feature_vector
 
 
@@ -167,6 +168,79 @@ class SavedModelParityTests(unittest.TestCase):
         np.testing.assert_allclose(
             actual_predictions, expected_predictions, rtol=1e-8, atol=1e-8
         )
+
+    def test_context_quality_scenarios_keep_all_model_predictions_available(self):
+        bundle, missing = load_artifacts()
+        self.assertIsNotNone(bundle, f"Missing saved model files: {missing}")
+        model_columns = (
+            "p_goal_decision_tree",
+            "p_goal_knn",
+            "p_goal_svm",
+            "p_goal_random_forest",
+        )
+        manual = {
+            "body_part": "Head",
+            "technique": "Normal",
+            "shot_type": "Open Play",
+            "play_pattern": "Regular Play",
+            "under_pressure": False,
+            "first_time": False,
+            "aerial_won": False,
+            "follows_dribble": False,
+            "redirect": False,
+            "is_rebound": False,
+            "kp_present": False,
+            "prev_carry": False,
+            "poss_duration_s": 0.0,
+        }
+        players = [
+            {"id": "d1", "role": "defender", "x": 110, "y": 38},
+            {"id": "gk", "role": "goalkeeper", "x": 118, "y": 40},
+        ]
+        complete = build_feature_vector(
+            105, 40, manual, players, frame_complete=True
+        )
+        scenarios = [
+            ("complete", complete, 60, 0, "Complete Context"),
+            (
+                "low-importance-missing",
+                {**complete, "under_pressure": None},
+                59,
+                0,
+                "Partial Context",
+            ),
+            (
+                "high-importance-missing",
+                {
+                    **complete,
+                    "gk_dist_to_shot": None,
+                    "angle": None,
+                    "n_def_goal_side": None,
+                    "goal_visible_frac_no_gk": None,
+                },
+                56,
+                4,
+                "Important Context Missing",
+            ),
+        ]
+
+        for label, feature_vector, known, important_missing, status in scenarios:
+            with self.subTest(scenario=label):
+                context = summarize_prediction_context(feature_vector)
+                self.assertEqual(context.known_count, known)
+                self.assertEqual(
+                    len(context.high_importance_missing), important_missing
+                )
+                self.assertEqual(context.status, status)
+                values = pd.DataFrame([feature_vector], columns=FEATURES)
+                self.assertEqual(len(values.columns), 60)
+                if important_missing:
+                    self.assertTrue(
+                        pd.isna(values.loc[0, "gk_dist_to_shot"])
+                    )
+                predictions = predict_all_models(values, bundle)
+                self.assertSetEqual(set(predictions.columns), set(model_columns))
+                self.assertTrue(np.isfinite(predictions.to_numpy()).all())
 
 
 if __name__ == "__main__":
